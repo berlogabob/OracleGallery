@@ -688,3 +688,18 @@ def test_a_burst_of_probes_opens_one_socket(tmp_path: Path, monkeypatch: pytest.
     assert transport.probe().message == "cached"
     transport.send_commands(["G0 Z0"])  # any command invalidates the cached state
     assert module.BOARD.last_probe is None
+
+
+def test_a_second_program_cannot_claim_the_board(tmp_path: Path) -> None:
+    """Two GUIs polling one board at once preceded a reset on 2026-11-27."""
+    from plotter_core.fluidnc import transport as module  # noqa: PLC0415
+
+    lock = tmp_path / "board.lock"
+    module.claim_board("neje-gui", lock)
+    try:
+        with pytest.raises(SystemExit, match=r"already in use by neje-gui \(pid \d+\)"):
+            module.claim_board("neje-draw", lock)
+    finally:
+        module._CLAIM.pop().close()  # type: ignore[attr-defined]
+    module.claim_board("neje-draw", lock)  # free again once the holder is gone
+    module._CLAIM.pop().close()  # type: ignore[attr-defined]

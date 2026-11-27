@@ -243,7 +243,7 @@
    {
     "id": "/axes/X/acceleration_mm_per_sec2",
     "label": "/axes/X/acceleration_mm_per_sec2",
-    "value": "100.000"
+    "value": "135.000"
    },
    {
     "id": "/axes/X/max_travel_mm",
@@ -328,7 +328,7 @@
    {
     "id": "/axes/Y/acceleration_mm_per_sec2",
     "label": "/axes/Y/acceleration_mm_per_sec2",
-    "value": "100.000"
+    "value": "135.000"
    },
    {
     "id": "/axes/Y/max_travel_mm",

@@ -26,7 +26,7 @@ from pathlib import Path
 
 from neje_oracle.app.supervisor import SupervisorService
 from neje_oracle.shared.store import PlotterStore
-from plotter_core.fluidnc.transport import _should_send_line
+from plotter_core.fluidnc.transport import _should_send_line, claim_board
 
 # The board reports its position quantized to its step resolution (40 steps/mm on X and Y),
 # so a file coordinate and the position it lands on differ by up to half a step. A tolerance
@@ -53,6 +53,7 @@ def _endpoints(commands: list[str]) -> list[tuple[float | None, float | None]]:
 
 
 def main() -> int:
+    claim_board("scripts/recover_print_point.py")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, help="the G-code file that was streaming")
     parser.add_argument("started_at_line", type=int, help="sendable line the dead run began at (1 for a first run)")

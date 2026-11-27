@@ -360,6 +360,8 @@ class MachineService:
         gui_settings: GuiSettings,
         kind: str = "Uploaded SVG",
         should_stop: Callable[[], bool] | None = None,
+        done_before: int = 0,
+        whole_total: int | None = None,
     ) -> ComponentState:
         """Send one G-code document, reporting progress, ETA and the outcome.
 
@@ -386,6 +388,9 @@ class MachineService:
 
         def record_progress(sent: int, total: int) -> None:
             acked["lines"] = sent
+            eta = gcode_stream_eta_seconds(stream_times, sent_indices, sent)
+            # A resumed print reports against the whole drawing, not the remainder.
+            sent, total = min(done_before + sent, whole_total or total), whole_total or total
             percent = (sent / total * 100.0) if total else 0.0
             plotter_store.save_runtime_state(
                 PlotterRuntimeState(
@@ -401,7 +406,7 @@ class MachineService:
                     current_cell_in_row=1,
                     row_cell_count=1,
                     sheet_progress_percent=percent,
-                    eta_seconds=gcode_stream_eta_seconds(stream_times, sent_indices, sent),
+                    eta_seconds=eta,
                     print_started_at=started_at,
                 )
             )
@@ -433,8 +438,9 @@ class MachineService:
             # Graceful: the stream drained and the controller is Idle, not in Alarm.
             message = f"{kind} stopped: {label}"
             if resumable:
-                self._record_pause(sheet_id, label, kind, acked["lines"], total_lines)
-                message = f"{kind} paused at line {acked['lines']}/{total_lines}: {label}"
+                done = done_before + acked["lines"]
+                self._record_pause(sheet_id, label, kind, acked["lines"], total_lines, done, whole_total)
+                message = f"{kind} paused at line {done}/{whole_total or total_lines}: {label}"
             plotter_store.save_runtime_state(
                 PlotterRuntimeState(status=RuntimeStatus.OPERATOR_PAUSED, message=message, current_sheet_id=sheet_id)
             )
@@ -446,7 +452,8 @@ class MachineService:
             message = f"{kind} print failed: {exc}"
             if resumable and acked["lines"]:
                 # The lines still in the board's buffer may not have run: back off past them.
-                self._record_pause(sheet_id, label, kind, max(0, acked["lines"] - 20), total_lines)
+                backed = max(0, acked["lines"] - 20)
+                self._record_pause(sheet_id, label, kind, backed, total_lines, done_before + backed, whole_total)
             plotter_store.save_runtime_state(
                 PlotterRuntimeState(
                     status=RuntimeStatus.ERROR,
@@ -493,9 +500,30 @@ class MachineService:
     def paused_print_path(self) -> Path:
         return self.plotter_settings.spool_root / "paused_print.json"
 
-    def _record_pause(self, sheet_id: str, label: str, kind: str, sent: int, total: int) -> None:
-        """Remember where a direct print stopped, on disk so a GUI restart can still resume it."""
-        point = {"sheet_id": sheet_id, "label": label, "kind": kind, "sent": sent, "total": total}
+    def _record_pause(
+        self,
+        sheet_id: str,
+        label: str,
+        kind: str,
+        sent: int,
+        total: int,
+        done: int | None = None,
+        whole: int | None = None,
+    ) -> None:
+        """Remember where a direct print stopped, on disk so a GUI restart can still resume it.
+
+        `sent`/`total` index the spool file that was streaming (a resume's own file after a
+        second pause); `done`/`whole` are the same point against the whole drawing, for display.
+        """
+        point = {
+            "sheet_id": sheet_id,
+            "label": label.split(" (from line")[0],
+            "kind": kind,
+            "sent": sent,
+            "total": total,
+            "done": sent if done is None else done,
+            "whole": whole or total,
+        }
         self.paused_print_path.parent.mkdir(parents=True, exist_ok=True)
         self.paused_print_path.write_text(json.dumps(point, indent=2) + "\n", encoding="utf-8")
         append_log("plotter", f"{kind} pause point: line {sent}/{total} of {sheet_id}", settings=self.settings)
@@ -536,9 +564,11 @@ class MachineService:
         return self._stream_gcode(
             resume_gcode(gcode, sent, gui_settings),
             sheet_id=f"{sheet_id.split('__from')[0]}__from{sent}",
-            label=f"{point['label']} (from line {sent})",
+            label=f"{point['label']} (from line {point.get('done', sent)})",
             gui_settings=gui_settings,
             kind=str(point["kind"]),
+            done_before=int(str(point.get("done", sent))),
+            whole_total=int(str(point.get("whole", point["total"]))),
         )
 
     def _reconcile_readiness_with_controller(self, probe: FluidNCProbeResult) -> None:

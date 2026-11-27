@@ -6,6 +6,8 @@ from pathlib import Path
 
 from nicegui import ui
 
+from plotter_core.fluidnc.transport import claim_board
+
 from ...shared.models import SystemMode
 from . import screens, tokens
 from .context import GuiContext
@@ -134,6 +136,7 @@ def main() -> None:
         print("=" * 70 + "\n")
         sys.exit(1)
 
+    claim_board("neje-gui")
     _register_drawing_routes()
     ui.page("/")(build_page)
     host = os.getenv("NEJE_GUI_HOST", "127.0.0.1")
@@ -143,6 +146,7 @@ def main() -> None:
 
 def main_draw() -> None:
     """neje-draw: the drawing tool alone -- CREATE and SETUP, no sheet queue or Firebase."""
+    claim_board("neje-draw")
     _register_drawing_routes()
     ui.page("/")(lambda: build_page(oracle=False))
     host = os.getenv("NEJE_GUI_HOST", "127.0.0.1")

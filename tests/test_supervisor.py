@@ -984,6 +984,7 @@ def test_a_stopped_print_records_its_line_and_resumes_from_it(tmp_path: Path) ->
     from plotter_core.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
 
     sent: list[str] = []
+    seen: list = []
 
     class StopAtTwo(DryTransport):
         def send(self, *, gcode, sheet_id, progress_callback=None, should_stop=None, **_kwargs):  # type: ignore[no-untyped-def]
@@ -992,6 +993,8 @@ def test_a_stopped_print_records_its_line_and_resumes_from_it(tmp_path: Path) ->
             if len(sent) == 1:
                 progress_callback(2, 4)
                 raise PrintStopRequested("stopped")
+            progress_callback(1, 99)
+            seen.append(PlotterStore(supervisor.plotter_settings.db_path).load_runtime_state())
             return self.settings.spool_root / f"{sheet_id}.gcode"
 
     supervisor, _ = _supervisor_with_transport(tmp_path, StopAtTwo)
@@ -1006,6 +1009,8 @@ def test_a_stopped_print_records_its_line_and_resumes_from_it(tmp_path: Path) ->
 
     assert sent[1].rstrip().endswith("G1 X3 Y3\nG1 X4 Y4")
     assert supervisor.paused_print() is None  # finished: nothing left to resume
+    # progress after a resume counts against the whole drawing, not the remainder
+    assert (seen[0].gcode_lines_sent, seen[0].gcode_lines_total) == (3, 4)
 
 
 def test_work_offset_falls_back_to_g54_when_the_status_line_has_no_wco(tmp_path: Path) -> None:

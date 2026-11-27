@@ -54,6 +54,35 @@ PROBE_REUSE_SECONDS = 1.0
 BUSY_STREAMING = "FluidNC is streaming a print; this waits until the print stops"
 
 
+_CLAIM: list[object] = []  # keeps the claimed lock file open for the life of the process
+
+
+def claim_board(program: str, lock_path: Path | None = None) -> None:
+    """Make this process the only one on this computer that talks to the board.
+
+    BOARD serializes everything inside one process, but a second GUI or a script is a
+    second process with its own sockets: two GUIs polling at once is the likeliest cause
+    of the 2026-11-27 resets. The OS drops the lock when the process exits, crash included.
+    """
+    import fcntl  # noqa: PLC0415 -- POSIX only; the operator station is a Mac
+
+    path = lock_path or Path(__file__).resolve().parents[3] / "runtime" / "board.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a+", encoding="utf-8")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.seek(0)
+        holder = handle.read().strip() or "another program"
+        handle.close()
+        raise SystemExit(f"{program}: the plotter is already in use by {holder}. Stop it first.") from None
+    handle.seek(0)
+    handle.truncate()
+    handle.write(f"{program} (pid {os.getpid()})")
+    handle.flush()
+    _CLAIM.append(handle)
+
+
 class _BoardBusy(OSError):
     pass
 
