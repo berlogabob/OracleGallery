@@ -83,6 +83,43 @@ class _LocalOnlyPlotterRemote(FirebaseRemoteRepository):
         raise RuntimeError("Local-only plotter remote cannot download Firebase assets")
 
 
+def travel_problem(
+    gcode: str, work_offset: tuple[float, float, float] | None, x_travel: float, y_travel: float
+) -> str | None:
+    """Why this absolute G-code would leave the machine's travel from this work zero, or None.
+
+    The soft limit only fires mid-run, as an Alarm; checking the moves up front turns that
+    into a refusal the operator can act on (move work zero, pick another anchor, shrink).
+    """
+    if work_offset is None:
+        return None
+    x = y = 0.0
+    xs: list[float] = []
+    ys: list[float] = []
+    for line in gcode.splitlines():
+        if not re.match(r"\s*G[01]\b", line):
+            continue
+        if (mx := re.search(r"X(-?[\d.]+)", line)) is not None:
+            x = float(mx.group(1))
+            xs.append(x)
+        if (my := re.search(r"Y(-?[\d.]+)", line)) is not None:
+            y = float(my.group(1))
+            ys.append(y)
+    problems = []
+    for axis, values, offset, travel in (("X", xs, work_offset[0], x_travel), ("Y", ys, work_offset[1], y_travel)):
+        if not values:
+            continue
+        low, high = min(values) + offset, max(values) + offset
+        if low < -0.01 or high > travel + 0.01:
+            problems.append(
+                f"{axis} would run {min(values):.1f}..{max(values):.1f} from work zero {axis}{offset:.1f}, "
+                f"but the machine only has {-offset:.1f}..{travel - offset:.1f}"
+            )
+    if not problems:
+        return None
+    return "Drawing leaves the machine: " + "; ".join(problems) + ". Move work zero or pick another anchor."
+
+
 class SupervisorService:
     def __init__(
         self,
@@ -386,6 +423,8 @@ class SupervisorService:
                 "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
             )
 
+        if (blocked := self._travel_block(job.gcode, what="Uploaded SVG")) is not None:
+            return blocked
         return self._stream_gcode(job.gcode, sheet_id=job.sheet_id, label=job.label, gui_settings=gui_settings)
 
     def print_gcode_file(
@@ -420,6 +459,8 @@ class SupervisorService:
             return self.runtime_store.set_component(
                 "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
             )
+        if preflight and (blocked := self._travel_block(gcode, what="G-code sheet")) is not None:
+            return blocked
         return self._stream_gcode(
             gcode,
             sheet_id=path.stem,
@@ -1213,6 +1254,18 @@ class SupervisorService:
                     return False
             time.sleep(2.0)
         return False
+
+    def _travel_block(self, gcode: str, *, what: str) -> ComponentState | None:
+        problem = travel_problem(
+            gcode,
+            self._current_work_offset(),
+            self.plotter_settings.machine_x_travel_mm,
+            self.plotter_settings.machine_y_travel_mm,
+        )
+        if problem is None:
+            return None
+        append_log("plotter", f"{what} print blocked: {problem}", level="warning", settings=self.settings)
+        return self.runtime_store.set_component("print", ComponentStatus.WARNING, message=problem)
 
     def _current_work_offset(self) -> tuple[float, float, float] | None:
         """G54 offset from the controller, or None if it cannot be read.

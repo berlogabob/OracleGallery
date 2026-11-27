@@ -107,6 +107,10 @@ class PlotterSettings:
     db_path: Path = Path(os.getenv("NEJE_PLOTTER_DB_PATH", str(_repo_root() / "runtime" / "plotter.sqlite3")))
     placeholder_root: Path = Path(os.getenv("NEJE_PLOTTER_PLACEHOLDER_ROOT", str(_repo_root() / "assets" / "symbols")))
     spool_root: Path = Path(os.getenv("NEJE_PLOTTER_SPOOL_ROOT", str(_repo_root() / "spool")))
+    # Machine coordinate range after homing (TinyBee-06.yaml max_travel_mm, homing mpos 0).
+    # A move outside it trips FluidNC's soft limit into Alarm mid-run.
+    machine_x_travel_mm: float = float(os.getenv("NEJE_PLOTTER_MACHINE_X_TRAVEL_MM", "255"))
+    machine_y_travel_mm: float = float(os.getenv("NEJE_PLOTTER_MACHINE_Y_TRAVEL_MM", "440"))
     # Spool files are the forensic record of what the machine was told to do, so keep a
     # generous window. 0 disables pruning. An exhibition run left unattended otherwise
     # grows the spool without bound.
