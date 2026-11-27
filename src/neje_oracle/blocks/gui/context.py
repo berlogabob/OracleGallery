@@ -54,7 +54,7 @@ from .support import (
     read_plotter_status,
     read_upload_event_payload,
 )
-from .ui import card, danger_action_button, helper_text, notify_if_connected, safe_action_button
+from .ui import card, danger_action_button, helper_text, notify_if_connected, safe_action_button, toolbar
 
 # The three screens. Anything else -- including the seven module-named tabs these replaced --
 # falls back to PRINT, which is where an operator should land anyway.
@@ -144,6 +144,8 @@ class GuiContext:
         self.frame_loop = False
         self._frame_stop = False
         self._frame_task: asyncio.Task[Any] | None = None
+        self._print_running = False
+        self._pen_change_after_stop = False
         self.trace_button: Any = None
         # Live print progress readout for CREATE's strip, shown only while a sheet draws.
         self.print_progress_card: Any = None
@@ -428,12 +430,21 @@ class GuiContext:
             ui.notify("Finishing the frame lap, then printing...", color="info")
             await self._frame_task
         ui.notify("Printing SVG...", color="info")
-        state = await self._blocking(
-            self.supervisor.print_uploaded_svg,
-            self.settings,
-            svg_bytes=svg_bytes,
-            original_name=name,
+        return await self._run_print(
+            self.supervisor.print_uploaded_svg, self.settings, svg_bytes=svg_bytes, original_name=name
         )
+
+    async def _run_print(self, start: Any, *args: Any, **kwargs: Any) -> bool:
+        self._print_running = True
+        try:
+            state = await self._blocking(start, *args, **kwargs)
+        finally:
+            self._print_running = False
+        if self._pen_change_after_stop:
+            self._pen_change_after_stop = False
+            if self.supervisor.paused_print() is not None:
+                await self._pen_change_dialog()
+                return True
         ok = state.status == ComponentStatus.STOPPED
         if ok:
             ui.notify(state.message, color="positive")
@@ -1353,6 +1364,51 @@ class GuiContext:
         ui.notify(state.message, color="warning")
         self.refresh_status()
         self.refresh_logs()
+
+    @_instrumented("change_pen")
+    async def change_pen(self) -> None:
+        """Pause the print at a line, park, let the operator swap the pen, resume from that line."""
+        if self._frame_task is not None:
+            ui.notify("Stop the frame trace first", color="warning")
+            return
+        if self._print_running:
+            # One FluidNC connection while streaming: the stream itself stops and parks next.
+            self._pen_change_after_stop = True
+            await self._blocking(self.supervisor.stop_print)
+            ui.notify("Finishing the buffered moves, then parking for the pen change...", color="info")
+            return
+        await self._pen_change_dialog()
+
+    async def _pen_change_dialog(self) -> None:
+        state = await self._blocking(self.supervisor.park_for_pen_change)
+        self.refresh_status()
+        if state.status == ComponentStatus.ERROR:
+            ui.notify(state.last_error or state.message, color="negative")
+            return
+        paused = self.supervisor.paused_print()
+        where = f"The print resumes from line {paused['sent']}." if paused else "No paused print to resume."
+        with (
+            ui.dialog().props("persistent") as dialog,
+            card("CHANGE PEN", f"Swap the pen and seat it on the plate, then press DONE. {where}"),
+        ):
+
+            async def done() -> None:
+                dialog.close()
+                await self._blocking(self.supervisor.pen_up_fluidnc)
+                if self.supervisor.paused_print() is not None:
+                    ui.notify("Resuming the print...", color="info")
+                    await self._run_print(self.supervisor.resume_paused_print, self.settings)
+                self.refresh_status()
+
+            async def pen_up_only() -> None:
+                dialog.close()
+                await self._blocking(self.supervisor.pen_up_fluidnc)
+                self.refresh_status()
+
+            with toolbar():
+                safe_action_button("Pen up, don't resume", pen_up_only)
+                danger_action_button("DONE", done)
+        dialog.open()
 
     @_instrumented("emergency_stop")
     async def emergency_stop(self) -> None:

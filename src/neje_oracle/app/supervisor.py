@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import re
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from ..blocks.firebase.repository import FirebaseRemoteRepository
 from ..blocks.fluidnc.transport import (
     FluidNCTransport,
     PrintStopRequested,
+    _should_send_line,
     discover_fluidnc,
     settings_for_fluidnc_host,
 )
@@ -142,6 +144,7 @@ class SupervisorService:
         self._plotter_daemon: PlotterDaemon | None = None
         self._plotter_thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._stop_requested = False  # read by a direct print between lines; set by stop_print
 
     def start_system(self, config: PlotterRuntimeConfig) -> dict[str, ComponentState]:
         self.runtime_store.save_plotter_config(config)
@@ -360,6 +363,7 @@ class SupervisorService:
         seconds, not row boundaries. Use emergency_stop_fluidnc() when motion must
         halt mid-move instead.
         """
+        self._stop_requested = True
         control = self.runtime_store.load_print_control()
         control.print_enabled = False
         control.operator_paused = True
@@ -407,6 +411,7 @@ class SupervisorService:
         blocked = self._print_preflight(gui_settings, action="PRINT SVG", what="Uploaded SVG")
         if blocked is not None:
             return blocked
+        self.paused_print_path.unlink(missing_ok=True)  # a new print supersedes a paused one
 
         try:
             job = create_direct_svg_print_job_from_gui(
@@ -487,6 +492,12 @@ class SupervisorService:
         same work whatever produced the lines. `kind` is only the noun in the messages.
         """
         plotter_store = PlotterStore(self.plotter_settings.db_path)
+        # A caller with its own stop (the frame trace) is not a job anyone resumes.
+        resumable = should_stop is None
+        self._stop_requested = False
+        if should_stop is None:
+            should_stop = lambda: self._stop_requested  # noqa: E731
+        acked = {"lines": 0}
         sent_indices = sendable_line_indices(gcode)
         total_lines = len(sent_indices)
         # Simulated once before the first line goes out (~0.2s for 45k lines) so
@@ -498,6 +509,7 @@ class SupervisorService:
         started_at = datetime.now(tz=UTC).isoformat()
 
         def record_progress(sent: int, total: int) -> None:
+            acked["lines"] = sent
             percent = (sent / total * 100.0) if total else 0.0
             plotter_store.save_runtime_state(
                 PlotterRuntimeState(
@@ -544,13 +556,21 @@ class SupervisorService:
         except PrintStopRequested:
             # Graceful: the stream drained and the controller is Idle, not in Alarm.
             message = f"{kind} stopped: {label}"
+            if resumable:
+                self._record_pause(sheet_id, label, kind, acked["lines"], total_lines)
+                message = f"{kind} paused at line {acked['lines']}/{total_lines}: {label}"
             plotter_store.save_runtime_state(
                 PlotterRuntimeState(status=RuntimeStatus.OPERATOR_PAUSED, message=message, current_sheet_id=sheet_id)
             )
             append_log("plotter", message, settings=self.settings)
+            if resumable:
+                self.pen_up_fluidnc()  # the stream ends Idle wherever it stopped, often mid-stroke
             return self.runtime_store.set_component("print", ComponentStatus.STOPPED, message=message)
         except Exception as exc:  # noqa: BLE001
             message = f"{kind} print failed: {exc}"
+            if resumable and acked["lines"]:
+                # The lines still in the board's buffer may not have run: back off past them.
+                self._record_pause(sheet_id, label, kind, max(0, acked["lines"] - 20), total_lines)
             plotter_store.save_runtime_state(
                 PlotterRuntimeState(
                     status=RuntimeStatus.ERROR,
@@ -588,8 +608,62 @@ class SupervisorService:
             )
         )
         plotter_store.record_job_status(sheet_id, PlotStatus.PRINTED, sheet_id=sheet_id)
+        if resumable:
+            self.paused_print_path.unlink(missing_ok=True)
         append_log("plotter", f"{kind} printed directly: {label} -> {gcode_path}", settings=self.settings)
         return self.runtime_store.set_component("print", ComponentStatus.STOPPED, message=f"{kind} printed: {label}")
+
+    @property
+    def paused_print_path(self) -> Path:
+        return self.plotter_settings.spool_root / "paused_print.json"
+
+    def _record_pause(self, sheet_id: str, label: str, kind: str, sent: int, total: int) -> None:
+        """Remember where a direct print stopped, on disk so a GUI restart can still resume it."""
+        point = {"sheet_id": sheet_id, "label": label, "kind": kind, "sent": sent, "total": total}
+        self.paused_print_path.parent.mkdir(parents=True, exist_ok=True)
+        self.paused_print_path.write_text(json.dumps(point, indent=2) + "\n", encoding="utf-8")
+        append_log("plotter", f"{kind} pause point: line {sent}/{total} of {sheet_id}", settings=self.settings)
+
+    def paused_print(self) -> dict[str, object] | None:
+        try:
+            return json.loads(self.paused_print_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def park_for_pen_change(self) -> ComponentState:
+        """Pen up, rapid to the homing corner (machine 0,0), then the pen-load height."""
+        lifted = self.pen_up_fluidnc()
+        if lifted.status == ComponentStatus.ERROR:
+            return lifted
+        result = self.transport_factory(self.plotter_settings).send_commands(["G21", "G90", "G53 G0 X0 Y0"])
+        parked = self._record_fluidnc_command(result, "Park for pen change")
+        if parked.status == ComponentStatus.ERROR:
+            return parked
+        return self.pen_load_fluidnc()
+
+    def resume_paused_print(self, gui_settings: GuiSettings) -> ComponentState:
+        """Stream the rest of the paused print: back to where it stopped, pen as it was."""
+        point = self.paused_print()
+        if point is None:
+            return self.runtime_store.set_component("print", ComponentStatus.WARNING, message="No paused print")
+        blocked = self._print_preflight(gui_settings, action="RESUME", what="Paused print")
+        if blocked is not None:
+            return blocked
+        sheet_id, sent = str(point["sheet_id"]), int(str(point["sent"]))
+        try:
+            gcode = (self.plotter_settings.spool_root / f"{sheet_id}.gcode").read_text(encoding="utf-8")
+        except OSError as exc:
+            message = f"Cannot read the paused print: {exc}"
+            return self.runtime_store.set_component(
+                "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
+            )
+        return self._stream_gcode(
+            resume_gcode(gcode, sent, gui_settings),
+            sheet_id=f"{sheet_id.split('__from')[0]}__from{sent}",
+            label=f"{point['label']} (from line {sent})",
+            gui_settings=gui_settings,
+            kind=str(point["kind"]),
+        )
 
     def start_plotter(self, config: PlotterRuntimeConfig | None = None) -> ComponentState:
         with self._lock:
@@ -1635,3 +1709,28 @@ def _enrich_fluidnc_error(result: FluidNCCommandResult) -> FluidNCCommandResult:
 
 
 OracleSupervisor = SupervisorService
+
+
+_WORD = re.compile(r"([XYZF])(-?\d+(?:\.\d*)?)")
+
+
+def resume_gcode(gcode: str, sent: int, gui_settings: GuiSettings) -> str:
+    """The rest of `gcode` after its first `sent` sendable lines, with the modal state restored.
+
+    The pen travels up to where the stop left it, lands at the Z it had, and the feed in
+    force then is set again, so the first resumed stroke draws exactly as it would have.
+    """
+    commands = [line.strip() for line in gcode.splitlines() if _should_send_line(line)]
+    last: dict[str, float] = {}
+    for command in commands[:sent]:
+        for letter, value in _WORD.findall(command.split(";")[0]):
+            last[letter] = float(value)
+    z_up = gui_settings.z_up_mm
+    header = ["G21", "G90", f"G0 Z{z_up:.3f}"]
+    if "X" in last and "Y" in last:
+        header.append(f"G0 X{last['X']:.3f} Y{last['Y']:.3f}")
+    if last.get("Z", z_up) < z_up - 1e-3:
+        header.append(f"G1 Z{last['Z']:.3f} F{gui_settings.z_feed_mm_min:.2f}")
+    if "F" in last:
+        header.append(f"G1 F{last['F']:.2f}")
+    return f"; resume from sendable line {sent}\n" + "\n".join(header + commands[sent:]) + "\n"

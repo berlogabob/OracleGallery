@@ -10,7 +10,7 @@ from ...shared.models import SystemMode
 from . import screens, tokens
 from .context import GuiContext
 from .styles import page_style
-from .ui import client_timer, estop_button, stop_button, warning_banner
+from .ui import client_timer, estop_button, safe_action_button, stop_button, warning_banner
 from .workspaces import generative, motion, texture
 
 
@@ -63,6 +63,9 @@ def build_page() -> None:
             ui.element("div").classes("status-spacer")
             stop_button("STOP PRINT", ctx.stop_print).tooltip(
                 "Pauses the current print (feed hold). The machine keeps its position."
+            )
+            safe_action_button("CHANGE PEN", ctx.change_pen).tooltip(
+                "Pauses at the current line, parks at the homing corner at pen-load height, resumes after DONE."
             )
             ui.element("div").classes("estop-gap")
             estop_button("EMERGENCY STOP", ctx.emergency_stop).tooltip(
