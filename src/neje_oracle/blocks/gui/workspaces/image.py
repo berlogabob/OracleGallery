@@ -541,19 +541,25 @@ def build_sections(
             def set_size(key: str, raw: Any) -> None:
                 """Width and height stay in the picture's proportions, like a locked chain link:
                 typing one sets the other, so the fields always read the size that gets drawn."""
-                value = float(raw or 150.0)
-                aspect = picture_aspect()
-                if aspect:
+                new = {key: float(raw or 150.0)}
+                if aspect := picture_aspect():
                     other_key = "height_mm" if key == "width_mm" else "width_mm"
-                    other = round(value / aspect if key == "width_mm" else value * aspect, 1)
-                    # 0.15 mm absorbs the rounding echo when the other field's set_value fires back.
-                    if abs(other - float(STATE[other_key])) > 0.15:
-                        STATE[other_key] = other
-                        setattr(ctx.settings, _PERSISTED_IMAGE_KEYS[other_key], other)
-                        ctx.fields[f"image_{other_key}"].set_value(other)
-                if abs(value - float(STATE[key])) <= 0.05:
-                    return  # an echo of a value already applied: no second render
-                set_field(key, value)
+                    value = new[key]
+                    new[other_key] = round(value / aspect if key == "width_mm" else value * aspect, 1)
+                # 0.15 mm absorbs the rounding echo when the other field's set_value fires back.
+                changed = {k: v for k, v in new.items() if abs(v - float(STATE[k])) > 0.15}
+                if not changed:
+                    return
+                # Both values land before any set_value: the echo it fires then finds nothing to
+                # do. Applying them one at a time let the echo swallow the refresh, which left
+                # the preview, the size line and the travel check on the old size.
+                for k, v in changed.items():
+                    STATE[k] = v
+                    setattr(ctx.settings, _PERSISTED_IMAGE_KEYS[k], v)
+                for k, v in changed.items():
+                    if k != key:
+                        ctx.fields[f"image_{k}"].set_value(v)
+                refresh_preview()
 
             def _quality_text() -> str:
                 step = quality_index(str(STATE["quality"]))
@@ -612,7 +618,7 @@ def build_sections(
                     .classes("w-28")
                 )
 
-            size_note["label"] = helper_text("")
+            size_note["label"] = ctx.live_labels["image_size"] = helper_text("")
             # Percent boxes rather than a drag rectangle: nothing in the tree is an
             # interactive image widget, and the preview already shows what was cut.
             # Deliberately not registered into ctx.fields -- a crop belongs to one picture.
