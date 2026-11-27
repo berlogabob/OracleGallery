@@ -13,8 +13,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from plotter_core.gcode.svg_gcode import svg_to_polylines_mm
+
 from ...shared.config import _repo_root
-from ..gcode.svg_gcode import svg_to_polylines_mm
 
 BANK_DIR = _repo_root() / "assets" / "patterns"
 
@@ -76,7 +77,7 @@ def unreadable_motifs(bank_dir: Path | None = None) -> list[str]:
 
 def _safe_stem(name: str) -> str:
     """A typed-in label as a filename stem. Same character class as _safe_upload_stem in
-    blocks/gcode/direct_svg.py, inlined because it is one regex and the fallback differs.
+    plotter_core/gcode/direct_svg.py, inlined because it is one regex and the fallback differs.
 
     Deliberately NOT Path(name).stem: this is a label, not a path, and .stem would silently
     throw away everything before a slash -- "shirt 2026/08/05 tribal" arrives as "05 tribal".

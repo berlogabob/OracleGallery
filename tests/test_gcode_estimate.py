@@ -1,6 +1,6 @@
 import math
 
-from neje_oracle.blocks.gcode.estimate import MachineLimits, estimate, line_times
+from plotter_core.gcode.estimate import MachineLimits, estimate, line_times
 
 LIMITS = MachineLimits(xy_acceleration_mm_s2=100.0)
 
@@ -48,7 +48,7 @@ def test_line_times_are_cumulative_and_indexed_by_line():
 
 
 def test_servo_stroke_draws_at_draw_rate_not_z_feed():
-    from neje_oracle.blocks.gcode.svg_gcode import _append_polyline_gcode, _draw_feed
+    from plotter_core.gcode.svg_gcode import _append_polyline_gcode, _draw_feed
 
     lines: list[str] = []
     _append_polyline_gcode(

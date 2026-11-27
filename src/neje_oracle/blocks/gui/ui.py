@@ -23,7 +23,8 @@ from typing import Any
 
 from nicegui import background_tasks, run, ui
 
-from ..gcode.svg_gcode import svg_to_polylines_mm
+from plotter_core.gcode.svg_gcode import svg_to_polylines_mm
+
 from ..imaging.modes import Polylines, polylines_to_svg, travel_length_mm, travel_preview_svg
 from .support import estimate_svg_seconds
 

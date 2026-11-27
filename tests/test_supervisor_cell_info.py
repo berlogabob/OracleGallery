@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_sheet_gcode, parse_cell_progress_markers
 from neje_oracle.shared.models import SheetItem, SheetPlacement
+from plotter_core.gcode.svg_gcode import generate_sheet_gcode, parse_cell_progress_markers
 
 
 def _svg(path: Path) -> Path:

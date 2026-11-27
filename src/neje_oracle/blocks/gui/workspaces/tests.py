@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from nicegui import ui
 
+from plotter_core.gcode.pen_cal import Z_ABSOLUTE_FLOOR_MM
+
 from ....shared.gui_settings import GUI_DEFAULTS
-from ...gcode.pen_cal import Z_ABSOLUTE_FLOOR_MM
 from ..context import GuiContext
 from ..ui import (
     card,

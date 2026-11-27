@@ -17,10 +17,10 @@ import pytest
 from PIL import Image
 from starlette.requests import Request
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_absolute_svg_gcode
 from neje_oracle.blocks.gui.workspaces import texture as texture_routes
 from neje_oracle.blocks.imaging import texture, texture_bank
 from neje_oracle.blocks.imaging.modes import MODES
+from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode
 
 
 def _request(method: str, body: bytes = b"", query: dict | None = None) -> Request:

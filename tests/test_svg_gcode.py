@@ -3,10 +3,10 @@ from random import Random
 
 import pytest
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_absolute_svg_gcode, generate_sheet_gcode
 from neje_oracle.blocks.symbols.session_generator import build_variant_svg
 from neje_oracle.blocks.symbols.svg_normalizer import normalize_svg_file, read_normalized_svg_metadata
 from neje_oracle.shared.models import SheetItem, SheetPlacement
+from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode, generate_sheet_gcode
 
 
 def test_gcode_fits_symbol_inside_cell_with_internal_safety_ratio(tmp_path: Path) -> None:
@@ -659,7 +659,7 @@ def test_lift_budget_metadata_caps_pen_downs(tmp_path: Path) -> None:
 def test_lift_budget_1024_is_the_off_position(tmp_path: Path) -> None:
     # A stamped 1024 must mean "no budget", matching the GUI slider where the
     # max position means "no limit" — not a real budget of 1024 lifts.
-    from neje_oracle.blocks.gcode.svg_gcode import _pen_lift_budget
+    from plotter_core.gcode.svg_gcode import _pen_lift_budget
 
     def _svg_with(budget: int) -> Path:
         svg_path = tmp_path / f"b{budget}.svg"

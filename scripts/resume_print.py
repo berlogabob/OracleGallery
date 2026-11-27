@@ -28,11 +28,11 @@ import time
 from pathlib import Path
 
 from neje_oracle.app.supervisor import SupervisorService
-from neje_oracle.blocks.fluidnc.transport import PrintStopRequested, _should_send_line
-from neje_oracle.blocks.gcode.estimate import line_times
 from neje_oracle.shared.gui_settings import GuiSettings
 from neje_oracle.shared.models import PlotterRuntimeState, RuntimeStatus
 from neje_oracle.shared.store import PlotterStore
+from plotter_core.fluidnc.transport import PrintStopRequested, _should_send_line
+from plotter_core.gcode.estimate import line_times
 
 
 def main() -> int:

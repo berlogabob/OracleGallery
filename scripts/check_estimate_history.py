@@ -17,7 +17,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from neje_oracle.blocks.gcode.estimate import MachineLimits, estimate
+from plotter_core.gcode.estimate import MachineLimits, estimate
 
 MARKER = "Uploaded SVG printed directly: "
 

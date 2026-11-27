@@ -7,14 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.blocks.gcode.pen_cal import (
-    Z_ABSOLUTE_FLOOR_MM,
-    Z_LADDER_SPAN_MM,
-    PenCalRanges,
-    build_pen_cal_gcode,
-    generate_pen_cal_sheet,
-)
-from neje_oracle.blocks.gcode.svg_gcode import _dwell_command, generate_absolute_svg_gcode
 from neje_oracle.shared.gui_settings import GuiSettings, gui_settings_to_plotter_config
 from neje_oracle.shared.models import PlotterRuntimeConfig
 from neje_oracle.shared.pen_profiles import (
@@ -28,6 +20,14 @@ from neje_oracle.shared.pen_profiles import (
     rename_pen_profile,
     save_pen_profiles,
 )
+from plotter_core.gcode.pen_cal import (
+    Z_ABSOLUTE_FLOOR_MM,
+    Z_LADDER_SPAN_MM,
+    PenCalRanges,
+    build_pen_cal_gcode,
+    generate_pen_cal_sheet,
+)
+from plotter_core.gcode.svg_gcode import _dwell_command, generate_absolute_svg_gcode
 
 SQUARE_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="50mm" height="50mm">
   <path d="M 10 10 L 90 10 L 90 90 L 10 90 Z" fill="none" stroke="black"/>

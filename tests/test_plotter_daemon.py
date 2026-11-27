@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from neje_oracle.blocks.fluidnc.transport import FluidNCTransport
 from neje_oracle.blocks.plotter.daemon import (
     STALE_PLOT_JOB_AFTER,
     PlotterDaemon,
@@ -18,6 +17,7 @@ from neje_oracle.shared.config import PlotterSettings
 from neje_oracle.shared.models import PlotJobLease, PlotStatus, PlotterControlState, PlotterRuntimeConfig, RuntimeStatus
 from neje_oracle.shared.origin_markers import origin_allowed
 from neje_oracle.shared.store import OracleRuntimeStore, PlotterStore
+from plotter_core.fluidnc.transport import FluidNCTransport
 
 SVG = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>"
@@ -909,8 +909,8 @@ def test_daemon_start_survives_a_failing_requeue(tmp_path: Path) -> None:
 def test_plotter_pen_up_and_pauses_when_stream_stops_mid_row(tmp_path: Path) -> None:
     """STOP PRINT mid-stream: transport raises PrintStopRequested (machine already
     Idle, drained), the daemon must lift the pen without a soft reset and pause."""
-    from neje_oracle.blocks.fluidnc.transport import PrintStopRequested
     from neje_oracle.shared.models import FluidNCCommandResult
+    from plotter_core.fluidnc.transport import PrintStopRequested
 
     placeholder_root = tmp_path / "placeholders"
     placeholder_root.mkdir(parents=True)

@@ -1,6 +1,6 @@
 import pytest
 
-from neje_oracle.blocks.gcode.layout import build_grid_layout, build_hex_layout, build_sheet_layout, group_layout_rows
+from plotter_core.gcode.layout import build_grid_layout, build_hex_layout, build_sheet_layout, group_layout_rows
 
 
 def test_hex_layout_stays_within_sheet() -> None:

@@ -10,9 +10,6 @@ import pytest
 from nicegui.elements.upload_files import SmallFileUpload
 
 from neje_oracle.blocks.firebase.queue_status import read_queue_status
-from neje_oracle.blocks.gcode.direct_svg import create_direct_svg_print_job_from_gui
-from neje_oracle.blocks.gcode.dry_run import generate_dry_run_sheet
-from neje_oracle.blocks.gcode.layout import layout_capacity
 from neje_oracle.blocks.gui.preview import PREVIEW_PX_PER_MM, build_preview_svg, build_realtime_preview_svg
 from neje_oracle.blocks.gui.settings_io import (
     load_gui_settings,
@@ -28,6 +25,9 @@ from neje_oracle.shared.config import PlotterSettings
 from neje_oracle.shared.gui_settings import GUI_DEFAULTS, GuiSettings, sync_z_from_pulses
 from neje_oracle.shared.models import RuntimeStatus, SystemMode
 from neje_oracle.shared.symbols import load_symbol_scales, save_symbol_scales
+from plotter_core.gcode.direct_svg import create_direct_svg_print_job_from_gui
+from plotter_core.gcode.dry_run import generate_dry_run_sheet
+from plotter_core.gcode.layout import layout_capacity
 
 SIMPLE_SYMBOL = (
     "<svg width='800' height='800' xmlns='http://www.w3.org/2000/svg'>"
@@ -594,7 +594,7 @@ def test_random_sliders_reach_the_plotter_config_and_are_neutral_at_defaults() -
 
 
 def test_layout_jitter_scale_moves_the_placements() -> None:
-    from neje_oracle.blocks.gcode.layout import apply_organic_layout_modifier, build_grid_layout
+    from plotter_core.gcode.layout import apply_organic_layout_modifier, build_grid_layout
 
     # Diameter 80: the collision cap (0.42 * diameter = 33.6) sits above the 18 mm base
     # jitter, so the slider has room to act -- with small cells the cap wins and the slider
@@ -790,7 +790,7 @@ def test_read_queue_status_fetches_on_cold_cache(monkeypatch: pytest.MonkeyPatch
 
 
 def test_compute_effective_sample_step_defaults_to_sample_step_at_ref_diameter():
-    from neje_oracle.blocks.gcode.sampling import compute_effective_sample_step as fn
+    from plotter_core.gcode.sampling import compute_effective_sample_step as fn
 
     result = fn(
         sample_step_mm=1.0,
@@ -804,7 +804,7 @@ def test_compute_effective_sample_step_defaults_to_sample_step_at_ref_diameter()
 
 
 def test_compute_effective_sample_step_bigger_cell_denser_gcode():
-    from neje_oracle.blocks.gcode.sampling import compute_effective_sample_step as fn
+    from plotter_core.gcode.sampling import compute_effective_sample_step as fn
 
     ref_result = fn(
         sample_step_mm=1.0,
@@ -827,7 +827,7 @@ def test_compute_effective_sample_step_bigger_cell_denser_gcode():
 
 
 def test_compute_effective_sample_step_clamps_to_min():
-    from neje_oracle.blocks.gcode.sampling import compute_effective_sample_step as fn
+    from plotter_core.gcode.sampling import compute_effective_sample_step as fn
 
     result = fn(
         sample_step_mm=0.1,
@@ -841,7 +841,7 @@ def test_compute_effective_sample_step_clamps_to_min():
 
 
 def test_compute_effective_sample_step_clamps_to_max():
-    from neje_oracle.blocks.gcode.sampling import compute_effective_sample_step as fn
+    from plotter_core.gcode.sampling import compute_effective_sample_step as fn
 
     result = fn(
         sample_step_mm=5.0,
@@ -936,8 +936,8 @@ def test_gui_settings_to_plotter_config_carries_optimisation(tmp_path: Path):
 
 
 def test_dry_run_manifest_includes_optimisation_settings(tmp_path: Path):
-    from neje_oracle.blocks.gcode.dry_run import generate_dry_run_sheet
     from neje_oracle.shared.gui_settings import GuiSettings
+    from plotter_core.gcode.dry_run import generate_dry_run_sheet
 
     symbol_root = tmp_path / "symbols"
     symbol_root.mkdir()

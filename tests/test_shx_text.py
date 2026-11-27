@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_absolute_svg_gcode
 from neje_oracle.blocks.text.shx import (
     list_fonts,
     load_font,
@@ -15,6 +14,7 @@ from neje_oracle.blocks.text.shx import (
     text_polylines,
     text_svg,
 )
+from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode
 
 EXPECTED_UNLOADABLE = {
     "zzextfont",

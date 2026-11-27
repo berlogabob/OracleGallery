@@ -10,10 +10,10 @@ import re
 
 import pytest
 
-from neje_oracle.blocks.gcode.direct_svg import build_svg_polylines
-from neje_oracle.blocks.gcode.pen_cal import convex_hull, frame_gcode, outline_gcode
 from neje_oracle.shared.config import PlotterSettings
 from neje_oracle.shared.gui_settings import GuiSettings
+from plotter_core.gcode.direct_svg import build_svg_polylines
+from plotter_core.gcode.pen_cal import convex_hull, frame_gcode, outline_gcode
 
 _DIAGONAL = (
     b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100mm' height='100mm'>"
@@ -119,7 +119,7 @@ def _drawn_points(settings: GuiSettings, svg: bytes) -> list[tuple[float, float]
     import tempfile  # noqa: PLC0415
     from pathlib import Path  # noqa: PLC0415
 
-    from neje_oracle.blocks.gcode.direct_svg import build_svg_gcode  # noqa: PLC0415
+    from plotter_core.gcode.direct_svg import build_svg_gcode  # noqa: PLC0415
 
     with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as handle:
         handle.write(svg)

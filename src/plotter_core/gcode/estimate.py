@@ -161,3 +161,49 @@ def _move_seconds(moves: list[_Move], junction_deviation: float) -> list[float]:
             peak = math.sqrt((2 * a * move.length + v0 * v0 + v1 * v1) / 2)
             seconds.append((peak - v0) / a + (peak - v1) / a)
     return seconds
+
+
+# Stream progress: map the transport's sent-line count onto the planner's line times.
+def remaining_seconds(times: list[float], lines_sent: int) -> float:
+    """Seconds left in a `gcode.estimate.line_times` simulation after `lines_sent` items.
+
+    Pure and index-based on purpose: `times[i]` is the cumulative time through item i, so
+    this is just "total - elapsed so far", clamped to a sane range. Callers map whatever
+    they count (raw file lines, filtered commands) onto this index before calling it --
+    see `sendable_line_indices` and `gcode_stream_eta_seconds`.
+    """
+    if not times:
+        return 0.0
+    lines_sent = max(0, min(lines_sent, len(times)))
+    elapsed = times[lines_sent - 1] if lines_sent > 0 else 0.0
+    return max(0.0, times[-1] - elapsed)
+
+
+def _sendable_line(line: str) -> bool:
+    # Mirrors FluidNCTransport's own `_should_send_line`: blank lines and full-line
+    # comments never reach the board, so they never advance the transport's sent count.
+    stripped = line.strip()
+    return bool(stripped and not stripped.startswith(";"))
+
+
+def sendable_line_indices(gcode: str) -> list[int]:
+    """Raw `gcode.splitlines()` index of every line the transport actually sends, in order.
+
+    `line_times` is indexed by raw line; `progress_callback` counts only sent lines. This
+    is the map from one to the other: the transport's Nth sent line is raw line
+    `sendable_line_indices(gcode)[N - 1]`.
+    """
+    return [index for index, line in enumerate(gcode.splitlines()) if _sendable_line(line)]
+
+
+def gcode_stream_eta_seconds(times: list[float], sent_indices: list[int], sent: int) -> float | None:
+    """Seconds left in the stream this `times`/`sent_indices` pair describes, or None.
+
+    `sent` is however many lines the transport says it has sent (its own count, which may
+    include a dry-run's unfiltered total -- clamped below rather than trusted).
+    """
+    if not times or not sent_indices:
+        return None
+    sent = max(0, min(sent, len(sent_indices)))
+    raw_lines_done = sent_indices[sent - 1] + 1 if sent > 0 else 0
+    return remaining_seconds(times, raw_lines_done)
