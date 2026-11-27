@@ -954,3 +954,55 @@ def test_travel_problem_catches_the_soft_limit_run_before_it_starts() -> None:
     assert "X" not in problem.split("Y would")[0].replace("Drawing leaves the machine: ", "")
     assert travel_problem(gcode, (105.0, 140.0, 0.0), 255.0, 440.0) is None
     assert travel_problem(gcode, None, 255.0, 440.0) is None  # no offset known: do not guess
+
+
+def test_resume_gcode_returns_to_the_stop_with_the_pen_and_feed_it_had() -> None:
+    """CHANGE PEN: the rest of the print starts where it stopped, pen down if it was."""
+    from neje_oracle.app.supervisor import resume_gcode  # noqa: PLC0415
+
+    gcode = "; head\nG21\nG90\nG0 Z0\nG0 X10 Y20\nG1 Z-12.5 F1500\nG1 X11 Y21 F3000\nG1 X12 Y22\nG0 Z0\n"
+    settings = GuiSettings()
+    settings.z_up_mm = 0.0
+    settings.z_feed_mm_min = 1500.0
+
+    lines = resume_gcode(gcode, 6, settings).splitlines()
+
+    assert lines[1:] == [
+        "G21",
+        "G90",
+        "G0 Z0.000",
+        "G0 X11.000 Y21.000",
+        "G1 Z-12.500 F1500.00",
+        "G1 F3000.00",
+        "G1 X12 Y22",
+        "G0 Z0",
+    ]
+    assert "G1 Z-12.500" not in resume_gcode(gcode, 4, settings)  # stopped with the pen up: it stays up
+
+
+def test_a_stopped_print_records_its_line_and_resumes_from_it(tmp_path: Path) -> None:
+    from neje_oracle.blocks.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
+
+    sent: list[str] = []
+
+    class StopAtTwo(DryTransport):
+        def send(self, *, gcode, sheet_id, progress_callback=None, should_stop=None, **_kwargs):  # type: ignore[no-untyped-def]
+            (self.settings.spool_root / f"{sheet_id}.gcode").write_text(gcode, encoding="utf-8")
+            sent.append(gcode)
+            if len(sent) == 1:
+                progress_callback(2, 4)
+                raise PrintStopRequested("stopped")
+            return self.settings.spool_root / f"{sheet_id}.gcode"
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, StopAtTwo)
+    supervisor.plotter_settings.spool_root.mkdir(parents=True, exist_ok=True)
+    supervisor._stream_gcode(
+        "G0 X1 Y1\nG1 X2 Y2\nG1 X3 Y3\nG1 X4 Y4\n", sheet_id="job", label="job", gui_settings=GuiSettings()
+    )
+
+    assert supervisor.paused_print()["sent"] == 2  # type: ignore[index]
+    supervisor._print_preflight = lambda *_a, **_k: None  # type: ignore[method-assign]
+    supervisor.resume_paused_print(GuiSettings())
+
+    assert sent[1].rstrip().endswith("G1 X3 Y3\nG1 X4 Y4")
+    assert supervisor.paused_print() is None  # finished: nothing left to resume
