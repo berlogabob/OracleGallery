@@ -893,3 +893,13 @@ def test_manual_pen_moves_clamp_to_servo_travel(tmp_path: Path) -> None:
 
     assert any(command.startswith("G1 Z-25.000") for command in transport.commands)
     assert "G0 Z0.000" in transport.commands
+
+
+def test_go_to_work_zero_lifts_the_pen_before_it_moves(tmp_path: Path) -> None:
+    supervisor, transport = _supervisor_with_transport(tmp_path, DryTransport)
+    supervisor.runtime_store.save_plotter_config(PlotterRuntimeConfig(use_z_servo=True, z_up_mm=0.0))
+
+    supervisor.go_to_work_zero_fluidnc()
+
+    assert "G0 X0 Y0" in transport.commands
+    assert transport.commands.index("G0 Z0.000") < transport.commands.index("G0 X0 Y0")

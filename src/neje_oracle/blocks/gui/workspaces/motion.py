@@ -118,4 +118,7 @@ def _jog_and_zero(ctx: GuiContext) -> None:
         stop_button("SET WORK ZERO", ctx.set_work_zero).classes("w-full").tooltip(
             "Fix paper, jog to the chosen drawing anchor point, lower Z and set pen contact, then confirm."
         )
+        safe_action_button("GO TO WORK ZERO", ctx.go_to_work_zero).tooltip(
+            "Pen up, then move to work zero: the chosen anchor point of the drawing."
+        )
         ctx.ready_labels["message"] = ui.label("-").classes("oracle-helper path-label")

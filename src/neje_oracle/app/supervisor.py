@@ -769,6 +769,16 @@ class SupervisorService:
         result = self.transport_factory(self.plotter_settings).pen_up()
         return self._record_fluidnc_command(result, f"Pen up {self.plotter_settings.pen_up_command}")
 
+    def go_to_work_zero_fluidnc(self) -> ComponentState:
+        """Pen up, then rapid to work X0 Y0: shows where the chosen anchor point sits on the paper."""
+        if not self._manual_control_allowed("go to work zero"):
+            return self.runtime_store.load_component_state("fluidnc")
+        lifted = self.pen_up_fluidnc()
+        if lifted.status == ComponentStatus.ERROR:
+            return lifted
+        result = self.transport_factory(self.plotter_settings).send_commands(["G21", "G90", "G54", "G0 X0 Y0"])
+        return self._record_fluidnc_command(result, "Go to work zero")
+
     def pen_down_fluidnc(self) -> ComponentState:
         if not self._manual_control_allowed("pen down"):
             return self.runtime_store.load_component_state("fluidnc")
