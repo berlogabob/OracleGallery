@@ -33,7 +33,13 @@ from ...shared.z_positions import ZPositions, pulse_for_z, real_mm_between, z_fo
 from ..firebase.queue_status import read_queue_status
 from ..gcode.dry_run import generate_dry_run_sheet
 from ..gcode.layout import layout_capacity
-from ..gcode.pen_cal import Z_ABSOLUTE_FLOOR_MM, generate_pen_cal_sheet, generate_z_range_sheet, outline_gcode
+from ..gcode.pen_cal import (
+    Z_ABSOLUTE_FLOOR_MM,
+    frame_gcode,
+    generate_pen_cal_sheet,
+    generate_z_range_sheet,
+    outline_gcode,
+)
 from ..gcode.sampling import compute_effective_sample_step
 from .preview import build_preview_svg, build_realtime_preview_svg
 from .settings_io import (
@@ -126,6 +132,11 @@ class GuiContext:
         self.settings = load_gui_settings()
         self.scales = load_symbol_scales()
         self.symbols = list_base_symbols()
+
+        # Set by CREATE's TRACE FRAME for one strip action: print_svg_payload flies the
+        # drawing's hull pen-up instead of printing it. Every CREATE source prints through
+        # print_svg_payload, so one flag covers them all.
+        self.frame_only = False
 
         # Shared mutable UI state, populated as workspaces render.
         self.fields: dict[str, Any] = {}
@@ -397,6 +408,9 @@ class GuiContext:
             return False
         self.pull_settings_from_fields()
         self._save_settings()
+        if self.frame_only:
+            self.frame_only = False
+            return await self._trace_frame(svg_bytes)
         ui.notify("Printing SVG...", color="info")
         state = await self._blocking(
             self.supervisor.print_uploaded_svg,
@@ -508,6 +522,25 @@ class GuiContext:
         )
         self.refresh_status()
         self.refresh_logs()
+
+    async def _trace_frame(self, svg_bytes: bytes) -> bool:
+        """Fly the hull of what PRINT would draw, pen up, then home. Nothing is drawn."""
+        try:
+            gcode = frame_gcode(self.settings, self.supervisor.plotter_settings, svg_bytes)
+        except ValueError as exc:  # same refusals as the print path: empty or off the sheet
+            ui.notify(str(exc), color="warning")
+            return False
+        path = self.supervisor.plotter_settings.spool_root / "frame_trace.gcode"
+        ensure_dir(path.parent)
+        path.write_text(gcode, encoding="utf-8")
+        ui.notify("Tracing the frame, pen up...", color="info")
+        state = await self._blocking(
+            self.supervisor.print_gcode_file, path, label="frame trace", gui_settings=self.settings
+        )
+        ok = state.status == ComponentStatus.STOPPED
+        ui.notify(state.message if ok else (state.last_error or state.message), color="positive" if ok else "warning")
+        self.refresh_status()
+        return ok
 
     # ---- preview & status -----------------------------------------------------
 
