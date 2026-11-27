@@ -124,6 +124,13 @@ def toolbar(full_width: bool = False) -> Any:
 
 
 @contextmanager
+def button_pad() -> Any:
+    """The rail's 3-column button grid: the jog pad and the work-zero anchor pad share one rule."""
+    with ui.grid(columns=3).classes("jog-pad") as element:
+        yield element
+
+
+@contextmanager
 def workspace() -> Any:
     """The scrolling column every workspace opens with -- 7 copy-pasted wrappers."""
     with ui.column().classes("oracle-workspace") as element:
