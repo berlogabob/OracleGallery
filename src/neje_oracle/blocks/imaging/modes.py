@@ -1030,15 +1030,13 @@ def spiral(
     if math.pi * reach * reach / pitch_mm / step_mm > max_points:
         raise ValueError(f"spiral would need more than max_points={max_points} samples; increase pitch_mm or cell_mm")
 
+    # Same cap as wave(): a swing past 45% of the pitch lets neighbouring turns touch and
+    # cross, which reads as lines pairing up into bands instead of a gradient.
+    swing = min(amplitude_mm, pitch_mm * 0.45)
     polylines: Polylines = []
     run: list[tuple[float, float]] = []
     growth = pitch_mm / math.tau  # radius gained per radian
     angle = 0.0
-    # Phase is accumulated rather than read off the angle so that darkness can drive the
-    # wobble FREQUENCY as well as its amplitude, without a jump wherever tone changes. Both
-    # together are what buys a usable tonal range: amplitude alone only doubles the ink
-    # between white and black, because the spiral's own length per unit area is constant.
-    phase = 0.0
     while True:
         radius = growth * angle
         if radius > reach:
@@ -1057,8 +1055,13 @@ def spiral(
                 polylines.append(run)
             run = []
             continue
-        phase += math.tau * cycles_per_mm * step_mm * (0.3 + darkness)
-        wobble = math.sin(phase) * amplitude_mm * darkness
+        # Wobble phase is read off the angle, with a whole number of cycles per turn that
+        # only doubles in bands, so neighbouring turns wobble in step and keep their spacing.
+        # An accumulated, darkness-driven phase drifted between turns: where neighbours
+        # swung towards each other they paired up, and the drift drew moire bands across the
+        # gradient. Tone now rides on amplitude alone.
+        cycles_per_turn = max(4, 2 ** round(math.log2(max(1.0, math.tau * radius * cycles_per_mm))))
+        wobble = math.sin(angle * cycles_per_turn) * swing * darkness
         run.append(
             _clip_point(
                 (x + wobble * math.cos(angle), y + wobble * math.sin(angle)),
