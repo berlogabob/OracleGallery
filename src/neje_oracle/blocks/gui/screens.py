@@ -206,6 +206,10 @@ def build_create(ctx: GuiContext) -> None:
                 await action()
 
         async def strip_trace() -> None:
+            if ctx._frame_task is not None:  # the same button stops a running trace
+                ctx._frame_stop = True
+                ui.notify("Stopping the trace, then home...", color="info")
+                return
             ctx.frame_only = True
             try:
                 await strip_print()
@@ -221,8 +225,10 @@ def build_create(ctx: GuiContext) -> None:
             refresh_button = safe_action_button("REFRESH PREVIEW", strip_refresh)
             ui.element("div").classes("status-spacer")
             trace_button = safe_action_button("TRACE FRAME", strip_trace).tooltip(
-                "Fly around the drawing with the pen up, at travel speed, then return home. Nothing is drawn."
+                "Fly around the drawing with the pen up, at travel speed, then return home. Nothing is drawn. "
+                "Press again to stop."
             )
+            ctx.trace_button = trace_button
             loop_box = (
                 ui.checkbox("LOOP")
                 .bind_value(ctx, "frame_loop")

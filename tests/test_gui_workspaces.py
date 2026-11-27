@@ -1123,11 +1123,12 @@ def _fake_laps(monkeypatch: pytest.MonkeyPatch, ctx: GuiContext, on_lap: Any) ->
     homes: list[int] = []
     ctx.frame_homes = homes  # type: ignore[attr-defined]
 
-    def lap(path: Any, *_a: Any, preflight: bool = True, **_k: Any) -> ComponentState:
+    def lap(path: Any, *_a: Any, preflight: bool = True, should_stop: Any = None, **_k: Any) -> ComponentState:
         if path.name == "frame_home.gcode":
             homes.append(1)
             return ComponentState(component="print", status=ComponentStatus.STOPPED, message="home")
         assert preflight == (not laps), "only the first lap runs the print preflight"
+        assert should_stop is not None and not should_stop(), "a lap must be stoppable mid-way"
         assert ("G0 X0 Y0" in path.read_text()) != ctx.frame_loop, "a looping lap must not go home"
         laps.append(1)
         on_lap(len(laps))
@@ -1168,3 +1169,17 @@ def test_without_loop_the_frame_flies_once(monkeypatch: pytest.MonkeyPatch) -> N
     asyncio.run(ctx._trace_frame(_FRAME_SVG))
     assert len(laps) == 1
     assert ctx.frame_homes == []  # type: ignore[attr-defined]  # the single trace homes by itself
+
+
+def test_stop_mid_single_trace_still_comes_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio  # noqa: PLC0415
+
+    ctx = _new_ctx(monkeypatch)
+
+    def press_stop(n: int) -> None:
+        ctx._frame_stop = True  # STOP TRACE pressed during the only lap
+
+    laps = _fake_laps(monkeypatch, ctx, press_stop)
+    asyncio.run(ctx._trace_frame(_FRAME_SVG))
+    assert len(laps) == 1
+    assert ctx.frame_homes == [1]  # type: ignore[attr-defined]
