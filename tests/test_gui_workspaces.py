@@ -1209,6 +1209,8 @@ def test_image_size_fields_keep_the_pictures_proportions(monkeypatch: pytest.Mon
         ctx.fields["image_height_mm"].set_value(60.0)
         assert ctx.fields["image_width_mm"].value == pytest.approx(40.0)
         assert (ctx.settings.image_width_mm, ctx.settings.image_height_mm) == pytest.approx((40.0, 60.0))
+        # the size line follows the fields: a swallowed refresh once left it on the old size
+        assert ctx.live_labels["image_size"].text.startswith("Drawing: 40 x 60 mm")
     finally:
         image_workspace.STATE.clear()
         image_workspace.STATE.update(previous)
