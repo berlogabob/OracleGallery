@@ -223,7 +223,10 @@ def build_create(ctx: GuiContext) -> None:
 
         with ui.row().classes("create-strip w-full items-center gap-2"):
             refresh_button = safe_action_button("REFRESH PREVIEW", strip_refresh)
-            ui.element("div").classes("status-spacer")
+            # The progress sits in the strip's free space, next to the buttons that started it.
+            with ui.element("div").classes("status-spacer"), ui.column() as ctx.print_progress_card:
+                ctx.print_progress_bar = ui.linear_progress(value=0, show_value=False)
+                ctx.print_progress_label = metric_line("")
             trace_button = safe_action_button("TRACE FRAME", strip_trace).tooltip(
                 "Fly around the drawing with the pen up, at travel speed, then return home. Nothing is drawn. "
                 "Press again to stop."
@@ -236,9 +239,6 @@ def build_create(ctx: GuiContext) -> None:
             )
             print_button = primary_action_button("PRINT", strip_print)
 
-        with ui.column() as ctx.print_progress_card:
-            ctx.print_progress_bar = ui.linear_progress(value=0, show_value=False)
-            ctx.print_progress_label = metric_line("")
         ctx.print_progress_card.set_visibility(False)
 
         def show(mode: object) -> None:

@@ -122,6 +122,10 @@ def travel_problem(
     return "Drawing leaves the machine: " + "; ".join(problems) + ". Move work zero or pick another anchor."
 
 
+# Process-wide: STOP PRINT from any tab must reach the stream another tab started.
+_STOP_PRINT = threading.Event()
+
+
 class SupervisorService:
     def __init__(
         self,
@@ -144,7 +148,6 @@ class SupervisorService:
         self._plotter_daemon: PlotterDaemon | None = None
         self._plotter_thread: threading.Thread | None = None
         self._lock = threading.Lock()
-        self._stop_requested = False  # read by a direct print between lines; set by stop_print
 
     def start_system(self, config: PlotterRuntimeConfig) -> dict[str, ComponentState]:
         self.runtime_store.save_plotter_config(config)
@@ -363,7 +366,7 @@ class SupervisorService:
         seconds, not row boundaries. Use emergency_stop_fluidnc() when motion must
         halt mid-move instead.
         """
-        self._stop_requested = True
+        _STOP_PRINT.set()
         control = self.runtime_store.load_print_control()
         control.print_enabled = False
         control.operator_paused = True
@@ -494,9 +497,9 @@ class SupervisorService:
         plotter_store = PlotterStore(self.plotter_settings.db_path)
         # A caller with its own stop (the frame trace) is not a job anyone resumes.
         resumable = should_stop is None
-        self._stop_requested = False
+        _STOP_PRINT.clear()
         if should_stop is None:
-            should_stop = lambda: self._stop_requested  # noqa: E731
+            should_stop = _STOP_PRINT.is_set
         acked = {"lines": 0}
         sent_indices = sendable_line_indices(gcode)
         total_lines = len(sent_indices)
@@ -1348,7 +1351,13 @@ class SupervisorService:
         the check -- callers treat None as "no offset information", not "no offset".
         """
         try:
-            return self.probe_fluidnc().controller.work_offset
+            offset = self.probe_fluidnc().controller.work_offset
+            if offset is not None:
+                return offset
+            # Right after a reboot the status line carries no WCO; $# always lists G54.
+            reply = self.transport_factory(self.plotter_settings).send_commands(["$#"]).message
+            match = re.search(r"\[G54:(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\]", reply)
+            return (float(match[1]), float(match[2]), float(match[3])) if match else None
         except Exception:  # noqa: BLE001
             return None
 
