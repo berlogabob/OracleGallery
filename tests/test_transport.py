@@ -619,3 +619,50 @@ def test_send_keeps_the_mac_awake_only_while_streaming(monkeypatch):
     with transport_module._keep_awake():
         pass
     assert not launched
+
+
+class _StreamSocket:
+    """Stands in for the socket a running print owns."""
+
+    def __init__(self) -> None:
+        self.sent: list[bytes] = []
+
+    def sendall(self, data: bytes) -> None:
+        self.sent.append(data)
+
+
+@pytest.fixture
+def streaming_board(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+    """A print is streaming; any new socket to the board fails the test."""
+    from neje_oracle.blocks.fluidnc import transport as module  # noqa: PLC0415
+
+    def no_new_socket(*_args, **_kwargs):  # type: ignore[no-untyped-def]
+        raise AssertionError("opened a second connection to the board during a print")
+
+    monkeypatch.setattr(module.socket, "create_connection", no_new_socket)
+    stream = _StreamSocket()
+    monkeypatch.setattr(module.BOARD, "stream_conn", stream)
+    monkeypatch.setattr(module.BOARD, "last_status", "<Run|MPos:10.000,20.000,-12.500|FS:3000,0>")
+    return stream
+
+
+def test_probe_during_a_print_reads_the_stream_and_opens_no_socket(tmp_path: Path, streaming_board) -> None:  # type: ignore[no-untyped-def]
+    """2026-11-27: a probe on a second connection mid-print panicked the board twice."""
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path / "spool", fluidnc_http_url="http://x"))
+
+    probe = transport.probe()
+
+    assert probe.online and probe.controller.state == FluidNCState.RUN
+    assert probe.controller.machine_position[:2] == (10.0, 20.0)
+    assert streaming_board.sent == [b"?"]
+
+
+def test_commands_during_a_print_are_refused_and_feed_hold_rides_the_stream(tmp_path: Path, streaming_board) -> None:  # type: ignore[no-untyped-def]
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path / "spool", fluidnc_http_url=""))
+
+    refused = transport.send_commands(["G0 Z0"])
+    held = transport.feed_hold()
+
+    assert not refused.ok and "streaming" in refused.message
+    assert held.ok and streaming_board.sent == [b"!"]
+    assert not discover_fluidnc(transport.settings, hosts=["10.0.0.1"]).online

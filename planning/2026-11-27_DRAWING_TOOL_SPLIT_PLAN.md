@@ -38,8 +38,8 @@ Dependencies point one way: `oracle → plotter_core ← drawtool`. Neither app 
 
 Each step is one PR, keeps the suite green, and leaves the machine usable.
 
-1. **Singleton supervisor.** Build one `SupervisorService` per process and hand it to every `GuiContext`, instead of one per tab. Smallest change with the biggest effect on stuck or ghost state.
-2. **Connection owner.** Move every board socket behind one lock and queue in `fluidnc/transport.py`. Status reads during a stream come from the stream. Add a test that a probe during a stream opens no socket.
+1. **[done 9ec4ccd] Singleton supervisor.** Build one `SupervisorService` per process and hand it to every `GuiContext`, instead of one per tab. Smallest change with the biggest effect on stuck or ghost state.
+2. **[done] Connection owner.** Move every board socket behind one lock and queue in `fluidnc/transport.py`. Status reads during a stream come from the stream. Add a test that a probe during a stream opens no socket.
 3. **Carve `plotter_core`.** Move fluidnc, gcode and the machine methods of the supervisor into `src/plotter_core/`. Leave re-export shims in the old paths for one release, so the tests and scripts keep working.
 4. **Cut the Oracle imports out of the drawing path.** `svg_gcode`/`dry_run` take symbols as an argument instead of importing them. `gui/preview.py` and `gui/context.py` stop calling Firebase directly; the ORACLE screen gets its data through an `oracle` adapter.
 5. **Two entry points.** Keep `neje-gui` (Oracle, all screens). Add `neje-draw` (drawing tool only: CREATE, PRINT, SETUP). They share `plotter_core` and the GUI components.
