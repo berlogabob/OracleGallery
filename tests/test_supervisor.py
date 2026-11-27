@@ -929,3 +929,16 @@ def test_a_stopped_direct_stream_is_a_graceful_stop_not_a_failure(tmp_path: Path
     assert seen == [True]
     assert state.status == ComponentStatus.STOPPED
     assert "stopped" in state.message
+
+
+def test_a_clean_home_clears_a_stale_print_error(tmp_path: Path) -> None:
+    """The state chip read ERROR from a dead stream's runtime row after reboot and homing."""
+    from neje_oracle.shared.models import PlotterRuntimeState, RuntimeStatus  # noqa: PLC0415
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, DryTransport)
+    store = PlotterStore(supervisor.plotter_settings.db_path)
+    store.save_runtime_state(PlotterRuntimeState(status=RuntimeStatus.ERROR, message="Broken pipe"))
+
+    supervisor.home_xy_fluidnc()
+
+    assert store.load_runtime_state().status == RuntimeStatus.OPERATOR_PAUSED

@@ -1290,6 +1290,18 @@ class SupervisorService:
             )
         )
 
+    def _clear_stale_print_error(self, label: str) -> None:
+        """A failed stream leaves runtime status ERROR, and nothing else ever rewrote it: the
+        state chip kept showing ERROR after a reboot and a clean home. An Idle controller
+        after homing is the evidence that the error is over."""
+        store = PlotterStore(self.plotter_settings.db_path)
+        state = store.load_runtime_state()
+        if state.status != RuntimeStatus.ERROR:
+            return
+        state.status = RuntimeStatus.OPERATOR_PAUSED
+        state.message = f"{label} cleared the last error ({state.message})"
+        store.save_runtime_state(state)
+
     def _record_homing_result(
         self, result: FluidNCCommandResult, label: str, *, full_home: bool = True
     ) -> ComponentState:
@@ -1309,6 +1321,7 @@ class SupervisorService:
             if probe.controller.is_idle:
                 if full_home:
                     self._clear_homing_requirement()
+                self._clear_stale_print_error(label)
                 message = f"{label}: homing complete; FluidNC {probe.controller.state.value}"
                 return self.runtime_store.set_component(
                     "fluidnc", ComponentStatus.RUNNING, message=message, heartbeat=True
