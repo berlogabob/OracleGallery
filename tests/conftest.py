@@ -21,6 +21,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 _SANDBOX = Path(tempfile.mkdtemp(prefix="neje-tests-"))
 
 # Assignment, not setdefault: .env is loaded with setdefault later, so whatever we set
@@ -39,3 +41,11 @@ os.environ["NEJE_GUI_SETTINGS_PATH"] = str(_SANDBOX / "runtime" / "gui_settings.
 
 def pytest_report_header() -> str:
     return f"neje sandbox roots: {_SANDBOX}"
+
+
+@pytest.fixture(autouse=True)
+def _fresh_board_probe_cache() -> None:
+    """The transport reuses a probe for a second process-wide; tests must not see each other's."""
+    from plotter_core.fluidnc.transport import BOARD  # noqa: PLC0415
+
+    BOARD.last_probe = None

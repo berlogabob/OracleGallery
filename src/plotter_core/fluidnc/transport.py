@@ -42,6 +42,7 @@ class _Board:
         self.stream_conn: socket.socket | None = None
         self.stream_http_online = False
         self.last_status = ""
+        self.last_probe: tuple[float, str, FluidNCProbeResult] | None = None  # (monotonic, host, result)
 
     def note(self, text: str) -> None:
         for match in STATUS_RE.finditer(text):
@@ -49,6 +50,7 @@ class _Board:
 
 
 BOARD = _Board()
+PROBE_REUSE_SECONDS = 1.0
 BUSY_STREAMING = "FluidNC is streaming a print; this waits until the print stops"
 
 
@@ -61,6 +63,7 @@ def _board_turn(timeout_seconds: float) -> Iterator[None]:
     """One short exchange with the board at a time, never during a stream."""
     if BOARD.stream_conn is not None:
         raise _BoardBusy(BUSY_STREAMING)
+    BOARD.last_probe = None  # a command may change the state a cached probe describes
     if not BOARD.lock.acquire(timeout=timeout_seconds):
         raise _BoardBusy("FluidNC is busy with another command")
     try:
@@ -224,6 +227,11 @@ class FluidNCTransport:
         )
         if (stream := BOARD.stream_conn) is not None:
             return self._probe_from_stream(result, stream)
+        # A page load fires several probes within a second; each is a new socket on an ESP32
+        # whose pool runs dry below ~1 s per probe. Bursts share one answer.
+        cached = BOARD.last_probe
+        if cached is not None and cached[1] == self.host and time.monotonic() - cached[0] < PROBE_REUSE_SECONDS:
+            return replace(cached[2])
 
         result.http_online = self._check_http(timeout)
         try:
@@ -244,6 +252,7 @@ class FluidNCTransport:
         result.last_error = "" if modal.ok else modal.message
         result.ok = result.telnet_online and controller.state != FluidNCState.UNKNOWN
         result.message = self._probe_message(result)
+        BOARD.last_probe = (time.monotonic(), self.host, result)
         return result
 
     def _probe_from_stream(self, result: FluidNCProbeResult, stream: socket.socket) -> FluidNCProbeResult:
@@ -595,7 +604,7 @@ class FluidNCTransport:
                 try:
                     yield conn
                 finally:
-                    BOARD.stream_conn = None
+                    BOARD.stream_conn, BOARD.last_probe = None, None
         finally:
             BOARD.lock.release()
 

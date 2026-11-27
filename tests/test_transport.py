@@ -666,3 +666,25 @@ def test_commands_during_a_print_are_refused_and_feed_hold_rides_the_stream(tmp_
     assert not refused.ok and "streaming" in refused.message
     assert held.ok and streaming_board.sent == [b"!"]
     assert not discover_fluidnc(transport.settings, hosts=["10.0.0.1"]).online
+
+
+def test_a_burst_of_probes_opens_one_socket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A page load probed 7 times in 2 s; the ESP32's socket pool does not survive that."""
+    from plotter_core.fluidnc import transport as module  # noqa: PLC0415
+
+    opened: list[float] = []
+
+    def fake_probe_body(self, timeout_seconds):  # type: ignore[no-untyped-def]
+        opened.append(1)
+        raise OSError("refused")
+
+    monkeypatch.setattr(module.FluidNCTransport, "_connect", fake_probe_body)
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path / "spool", fluidnc_http_url=""))
+    for _ in range(5):
+        transport.probe()
+    assert len(opened) == 5  # failed probes are not cached: an offline board is retried
+
+    module.BOARD.last_probe = (time.monotonic(), transport.host, FluidNCProbeResult(ok=True, message="cached"))
+    assert transport.probe().message == "cached"
+    transport.send_commands(["G0 Z0"])  # any command invalidates the cached state
+    assert module.BOARD.last_probe is None
