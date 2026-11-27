@@ -1305,6 +1305,14 @@ class GuiContext:
             "pen up", self.supervisor.pen_up_fluidnc, refresh_probe=False, success_message="Pen up"
         )
 
+    async def go_to_work_zero(self) -> None:
+        await self.fluidnc_action(
+            "go to work zero",
+            self.supervisor.go_to_work_zero_fluidnc,
+            refresh_probe=False,
+            success_message="At work zero",
+        )
+
     async def pen_down(self) -> None:
         await self.fluidnc_action(
             "pen down", self.supervisor.pen_down_fluidnc, refresh_probe=False, success_message="Pen down"
