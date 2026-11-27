@@ -195,12 +195,15 @@ class SystemCheckService:
         usable_y = y_travel - offset_y
         offset_note_x = f" from work zero X{offset_x:.1f}" if offset_x else ""
         offset_note_y = f" from work zero Y{offset_y:.1f}" if offset_y else ""
-        if usable_x < gui_settings.sheet_width_mm:
+        # Sheet-from-work-zero only makes sense when work zero is the drawing's top-left; for
+        # other anchors the print path checks the real moves against travel (travel_problem).
+        top_left = gui_settings.work_zero_anchor == "top_left"
+        if top_left and usable_x < gui_settings.sheet_width_mm:
             problems.append(
                 f"sheet width {gui_settings.sheet_width_mm:.1f}mm exceeds "
                 f"{usable_x:.1f}mm of usable X travel{offset_note_x}"
             )
-        if usable_y < gui_settings.sheet_height_mm:
+        if top_left and usable_y < gui_settings.sheet_height_mm:
             problems.append(
                 f"sheet height {gui_settings.sheet_height_mm:.1f}mm exceeds "
                 f"{usable_y:.1f}mm of usable Y travel{offset_note_y}"

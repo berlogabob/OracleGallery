@@ -942,3 +942,15 @@ def test_a_clean_home_clears_a_stale_print_error(tmp_path: Path) -> None:
     supervisor.home_xy_fluidnc()
 
     assert store.load_runtime_state().status == RuntimeStatus.OPERATOR_PAUSED
+
+
+def test_travel_problem_catches_the_soft_limit_run_before_it_starts() -> None:
+    """2026-11-27: a centered frame ran Y-132 from work zero Y113 and tripped the soft limit."""
+    from neje_oracle.app.supervisor import travel_problem  # noqa: PLC0415
+
+    gcode = "G21\nG90\nG0 Z0\nG0 X-97.049 Y-132.049\nG0 X97 Y132\nG0 X0 Y0\n"
+    problem = travel_problem(gcode, (105.0, 113.0, 0.0), 255.0, 440.0)
+    assert problem is not None and "Y would run -132.0..132.0" in problem
+    assert "X" not in problem.split("Y would")[0].replace("Drawing leaves the machine: ", "")
+    assert travel_problem(gcode, (105.0, 140.0, 0.0), 255.0, 440.0) is None
+    assert travel_problem(gcode, None, 255.0, 440.0) is None  # no offset known: do not guess
