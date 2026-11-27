@@ -6,7 +6,7 @@ layout, sampling and origin belong to the machine and the job, and switching pen
 not disturb them.
 
 Shipped values are starting points, not measurements. The calibration sheet
-(blocks/gcode/pen_cal.py) is what turns them into real numbers; see RUNBOOK.md.
+(plotter_core/gcode/pen_cal.py) is what turns them into real numbers; see RUNBOOK.md.
 
 Mirrors shared/symbols.py, the existing "named JSON map edited from the GUI" pattern.
 """

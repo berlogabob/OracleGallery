@@ -8,15 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.blocks.fluidnc.transport import (
+from neje_oracle.shared.config import PlotterSettings
+from neje_oracle.shared.models import FluidNCCommandResult, FluidNCProbeResult, FluidNCState
+from plotter_core.fluidnc.transport import (
     RX_BUFFER,
     FluidNCTransport,
     discover_fluidnc,
     parse_status_response,
     settings_for_fluidnc_host,
 )
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.models import FluidNCCommandResult, FluidNCProbeResult, FluidNCState
 
 
 class FakeFluidNCServer:
@@ -428,7 +428,7 @@ def test_char_count_streaming_times_out_like_ok_wait(tmp_path: Path) -> None:
 
 
 def test_prune_spool_removes_only_expired_files(tmp_path: Path) -> None:
-    from neje_oracle.blocks.fluidnc.transport import prune_spool
+    from plotter_core.fluidnc.transport import prune_spool
 
     old = tmp_path / "gui_sheet_old.gcode"
     recent = tmp_path / "gui_sheet_recent.gcode"
@@ -448,7 +448,7 @@ def test_prune_spool_removes_only_expired_files(tmp_path: Path) -> None:
 
 
 def test_prune_spool_disabled_and_missing_dir_are_safe(tmp_path: Path) -> None:
-    from neje_oracle.blocks.fluidnc.transport import prune_spool
+    from plotter_core.fluidnc.transport import prune_spool
 
     stale_file = tmp_path / "old.gcode"
     stale_file.write_text("G21\n", encoding="utf-8")
@@ -533,7 +533,7 @@ def test_restart_board_sends_bye_and_waits_for_reconnect(tmp_path: Path, monkeyp
     skip lasts exactly one boot, so a software restart loads the real config without
     a walk to the power switch (validated on the live board 2026-08-19).
     """
-    monkeypatch.setattr("neje_oracle.blocks.fluidnc.transport.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("plotter_core.fluidnc.transport.time.sleep", lambda seconds: None)
     with FakeFluidNCServer() as server:
         transport = FluidNCTransport(_settings(tmp_path, server))
         result = transport.restart_board(reboot_wait_seconds=5.0)
@@ -542,7 +542,7 @@ def test_restart_board_sends_bye_and_waits_for_reconnect(tmp_path: Path, monkeyp
 
 
 def test_restart_board_fails_when_controller_never_comes_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("neje_oracle.blocks.fluidnc.transport.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("plotter_core.fluidnc.transport.time.sleep", lambda seconds: None)
     with FakeFluidNCServer() as server:
         transport = FluidNCTransport(_settings(tmp_path, server))
         monkeypatch.setattr(transport, "probe", lambda **kwargs: FluidNCProbeResult())
@@ -558,7 +558,7 @@ def test_send_stops_gracefully_mid_stream_when_asked(tmp_path: Path) -> None:
     dense row and the machine drew on for minutes until E-STOP. The stream now
     consults should_stop per line and raises PrintStopRequested once drained.
     """
-    from neje_oracle.blocks.fluidnc.transport import PrintStopRequested
+    from plotter_core.fluidnc.transport import PrintStopRequested
 
     calls = {"n": 0}
 
@@ -576,7 +576,7 @@ def test_send_stops_gracefully_mid_stream_when_asked(tmp_path: Path) -> None:
 
 
 def test_char_count_stream_stops_gracefully_and_drains_outstanding(tmp_path: Path) -> None:
-    from neje_oracle.blocks.fluidnc.transport import PrintStopRequested
+    from plotter_core.fluidnc.transport import PrintStopRequested
 
     calls = {"n": 0}
 
@@ -594,7 +594,7 @@ def test_char_count_stream_stops_gracefully_and_drains_outstanding(tmp_path: Pat
 
 
 def test_send_keeps_the_mac_awake_only_while_streaming(monkeypatch):
-    from neje_oracle.blocks.fluidnc import transport as transport_module
+    from plotter_core.fluidnc import transport as transport_module
 
     launched: list[list[str]] = []
 
@@ -634,7 +634,7 @@ class _StreamSocket:
 @pytest.fixture
 def streaming_board(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     """A print is streaming; any new socket to the board fails the test."""
-    from neje_oracle.blocks.fluidnc import transport as module  # noqa: PLC0415
+    from plotter_core.fluidnc import transport as module  # noqa: PLC0415
 
     def no_new_socket(*_args, **_kwargs):  # type: ignore[no-untyped-def]
         raise AssertionError("opened a second connection to the board during a print")

@@ -6,8 +6,9 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from ..blocks.fluidnc.transport import FluidNCTransport
-from ..blocks.gcode.dry_run import generate_dry_run_sheet
+from plotter_core.fluidnc.transport import FluidNCTransport
+from plotter_core.gcode.dry_run import generate_dry_run_sheet
+
 from ..shared.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings, ensure_dir
 from ..shared.gui_settings import GuiSettings
 from ..shared.models import FluidNCCommandResult, SystemCheck, SystemCheckLevel, SystemCheckResult, SystemMode
@@ -211,7 +212,7 @@ class SystemCheckService:
         if abs(z_travel - 25.0) > 0.5:
             warnings.append(f"Z travel is {z_travel:.1f}mm; expected 25mm servo travel")
 
-        # The plot-time estimator (blocks/gcode/estimate.py, limits_for()) uses the GUI's
+        # The plot-time estimator (plotter_core/gcode/estimate.py, limits_for()) uses the GUI's
         # xy_acceleration_mm_s2 as a stand-in for the controller's own acceleration -- G-code
         # never changes the board's setting, so a stale GUI value just makes every estimate
         # wrong, silently. Only warn when the controller actually reports a value; a raw JSON

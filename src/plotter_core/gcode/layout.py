@@ -3,8 +3,8 @@ from __future__ import annotations
 import math
 import random
 
-from ...shared.gui_settings import GuiSettings, layout_jitter_scale
-from ...shared.models import SheetPlacement
+from neje_oracle.shared.gui_settings import GuiSettings, layout_jitter_scale
+from neje_oracle.shared.models import SheetPlacement
 
 
 def build_hex_layout(

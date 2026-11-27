@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 
 from neje_oracle.app.supervisor import FLUIDNC_ERROR_HELP, _enrich_fluidnc_error
-from neje_oracle.blocks.fluidnc.transport import is_failure_response
 from neje_oracle.shared.models import (
     FluidNCCommandResult,
     FluidNCState,
@@ -20,6 +19,7 @@ from neje_oracle.shared.models import (
     PlotterRuntimeConfig,
 )
 from neje_oracle.shared.store import PlotterStore
+from plotter_core.fluidnc.transport import is_failure_response
 
 # --- the response classifier ---------------------------------------------------
 

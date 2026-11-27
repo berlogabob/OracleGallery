@@ -25,8 +25,8 @@ import time
 from pathlib import Path
 
 from neje_oracle.app.supervisor import SupervisorService
-from neje_oracle.blocks.fluidnc.transport import _should_send_line
 from neje_oracle.shared.store import PlotterStore
+from plotter_core.fluidnc.transport import _should_send_line
 
 # The board reports its position quantized to its step resolution (40 steps/mm on X and Y),
 # so a file coordinate and the position it lands on differ by up to half a step. A tolerance

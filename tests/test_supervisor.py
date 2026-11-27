@@ -908,8 +908,8 @@ def test_go_to_work_zero_lifts_the_pen_before_it_moves(tmp_path: Path) -> None:
 def test_a_stopped_direct_stream_is_a_graceful_stop_not_a_failure(tmp_path: Path) -> None:
     """STOP TRACE ends the stream through should_stop; the transport raises PrintStopRequested
     only once the controller is Idle, so it must read as stopped, not as an error."""
-    from neje_oracle.blocks.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
     from neje_oracle.shared.models import ComponentStatus  # noqa: PLC0415
+    from plotter_core.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
 
     seen: list[bool] = []
 
@@ -981,7 +981,7 @@ def test_resume_gcode_returns_to_the_stop_with_the_pen_and_feed_it_had() -> None
 
 
 def test_a_stopped_print_records_its_line_and_resumes_from_it(tmp_path: Path) -> None:
-    from neje_oracle.blocks.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
+    from plotter_core.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
 
     sent: list[str] = []
 

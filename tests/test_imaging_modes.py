@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_absolute_svg_gcode
 from neje_oracle.blocks.imaging.modes import (
     MODES,
     hatch,
@@ -22,6 +21,7 @@ from neje_oracle.blocks.imaging.modes import (
     travel_length_mm,
     travel_preview_svg,
 )
+from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode
 
 
 def _png(image: Image.Image) -> bytes:

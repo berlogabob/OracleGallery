@@ -33,8 +33,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from neje_oracle.blocks.gcode.estimate import estimate, limits_for  # noqa: E402
-from neje_oracle.blocks.gcode.svg_gcode import generate_absolute_svg_gcode, svg_to_polylines_mm  # noqa: E402
 from neje_oracle.blocks.gui.settings_io import load_gui_settings  # noqa: E402
 from neje_oracle.blocks.gui.workspaces.generative import sketch_canvas_mm  # noqa: E402
 from neje_oracle.blocks.imaging.modes import (  # noqa: E402
@@ -48,6 +46,8 @@ from neje_oracle.blocks.text import shx  # noqa: E402
 from neje_oracle.shared.config import PlotterSettings  # noqa: E402
 from neje_oracle.shared.pathops import join_with_budget  # noqa: E402
 from neje_oracle.shared.pen_profiles import apply_pen_profile, load_pen_profiles  # noqa: E402
+from plotter_core.gcode.estimate import estimate, limits_for  # noqa: E402
+from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode, svg_to_polylines_mm  # noqa: E402
 
 HARNESS = REPO_ROOT / "echodraw" / "generative-core" / "web" / "_harness.mjs"
 OUT_DIR = REPO_ROOT / "runtime" / "physical_tests"

@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_sheet_gcode
 from neje_oracle.shared.models import SheetItem, SheetPlacement
+from plotter_core.gcode.svg_gcode import generate_sheet_gcode
 
 
 def test_gcode_contains_cell_markers(tmp_path: Path) -> None:

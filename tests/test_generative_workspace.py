@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_absolute_svg_gcode
 from neje_oracle.blocks.gui.workspaces.generative import should_send_frame
+from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode
 
 SAMPLE_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200mm" height="200mm">'

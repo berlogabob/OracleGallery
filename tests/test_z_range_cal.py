@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import re
 
-from neje_oracle.blocks.gcode.pen_cal import (
+from neje_oracle.shared.gui_settings import GuiSettings
+from plotter_core.gcode.pen_cal import (
     Z_ABSOLUTE_FLOOR_MM,
     PenCalRanges,
     build_pen_cal_gcode,
     build_z_range_gcode,
 )
-from neje_oracle.shared.gui_settings import GuiSettings
 
 
 def _settings() -> GuiSettings:

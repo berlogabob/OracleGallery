@@ -67,7 +67,7 @@ def sketch_canvas_mm(settings) -> tuple[float, float]:
     """Drawable extent for the sketch, in mm.
 
     The direct-SVG path offsets the whole drawing by the origin
-    (blocks/gcode/direct_svg.py), so a canvas the full width of the sheet would
+    (plotter_core/gcode/direct_svg.py), so a canvas the full width of the sheet would
     run off the bed by exactly that origin. Subtract it here rather than let
     generate_absolute_svg_gcode clamp the overhang away.
     """

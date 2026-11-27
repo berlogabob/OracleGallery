@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.blocks.gcode.svg_gcode import generate_absolute_svg_gcode
+from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode
 
 EXPECTED_GENERATORS = {
     "circles",

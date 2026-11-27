@@ -16,8 +16,8 @@ from pathlib import Path
 
 import httpx
 
-from ...shared.config import PlotterSettings, ensure_dir
-from ...shared.models import FluidNCCommandResult, FluidNCControllerState, FluidNCProbeResult, FluidNCState
+from neje_oracle.shared.config import PlotterSettings, ensure_dir
+from neje_oracle.shared.models import FluidNCCommandResult, FluidNCControllerState, FluidNCProbeResult, FluidNCState
 
 STATUS_RE = re.compile(r"<([^|>]+)(?:\|([^>]*))?>")
 

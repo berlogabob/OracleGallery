@@ -25,9 +25,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ...shared.config import PlotterSettings, ensure_dir
-from ...shared.gui_settings import GuiSettings
-from ..text import shx
+from neje_oracle.blocks.text import shx
+from neje_oracle.shared.config import PlotterSettings, ensure_dir
+from neje_oracle.shared.gui_settings import GuiSettings
+
 from .svg_gcode import _draw_feed, _dwell_command, _pen_down_command, _pen_up_command, _xy_acceleration_comment
 
 Polylines = list[list[tuple[float, float]]]
