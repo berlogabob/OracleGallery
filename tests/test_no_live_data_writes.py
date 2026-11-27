@@ -33,6 +33,6 @@ def test_writable_roots_are_sandboxed_away_from_the_repo() -> None:
 
 def test_dry_run_sheet_defaults_do_not_touch_the_repo_spool() -> None:
     """generate_dry_run_sheet() with no spool_root falls back to settings; it must be sandboxed."""
-    from plotter_core.gcode.dry_run import generate_dry_run_sheet  # noqa: F401
+    from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet  # noqa: F401
 
     assert REPO_ROOT not in PlotterSettings().spool_root.resolve().parents

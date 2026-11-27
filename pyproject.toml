@@ -31,6 +31,7 @@ dev = [
 [project.scripts]
 neje-generate-sessions = "neje_oracle.blocks.symbols.session_generator:main"
 neje-gui = "neje_oracle.blocks.gui.service:main"
+neje-draw = "neje_oracle.blocks.gui.service:main_draw"
 neje-normalize-firebase-sessions = "neje_oracle.blocks.firebase.svg_normalizer:main"
 neje-uploader-agent = "neje_oracle.blocks.macmini.uploader_agent_service:main"
 neje-thermal-autoprint = "neje_oracle.blocks.thermal_printer.autoprint_service:main"

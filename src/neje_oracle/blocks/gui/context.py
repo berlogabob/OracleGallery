@@ -22,7 +22,7 @@ from typing import Any, TypeVar
 
 from nicegui import run, ui
 
-from plotter_core.gcode.dry_run import generate_dry_run_sheet
+from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet
 from plotter_core.gcode.layout import layout_capacity
 from plotter_core.gcode.pen_cal import (
     Z_ABSOLUTE_FLOOR_MM,
@@ -147,9 +147,14 @@ class GuiContext:
             raise RuntimeError(f"{name} was cancelled before returning a result")
         return result
 
-    def __init__(self) -> None:
+    def __init__(self, *, oracle: bool = True) -> None:
+        # False for neje-draw: the drawing tool, with no Firebase queue, sheet preview or
+        # exhibition services. Everything Oracle-only the context reads goes through _queue().
+        self.oracle = oracle
         self.supervisor = shared_supervisor()
         self.settings = load_gui_settings()
+        if not oracle:
+            self.settings.system_mode = SystemMode.TEST.value  # nothing to queue from: never require Firebase
         self.scales = load_symbol_scales()
         self.symbols = list_base_symbols()
 
@@ -197,6 +202,8 @@ class GuiContext:
 
         store = self.supervisor.runtime_store
         saved_workspace = str(store.load_json("gui_workspace", {"tab": "print"}).get("tab", "print"))
+        if not oracle and saved_workspace == "print":
+            saved_workspace = "create"  # the drawing tool has no PRINT (sheet queue) screen
         self.active_workspace = {"value": saved_workspace if saved_workspace in VALID_WORKSPACES else "print"}
         self.preview_mode = {"value": "preview"}
 
@@ -634,14 +641,14 @@ class GuiContext:
             return
         if self.preview_mode["value"] == "printing":
             status = status if status is not None else read_plotter_status()
-            queue = queue if queue is not None else read_queue_status(ttl_seconds=30.0)
+            queue = queue if queue is not None else self._queue()
             self.preview.content = build_realtime_preview_svg(self.settings, status, queue)
         else:
             # Real sheets are mostly filler, and filler cells are drawn with a second ring
             # (svg_gcode.ring_radii_mm). Asking for a sheet of nothing but user cells drew
             # one ring per cell on screen while the pen put two on the paper, and stamped
             # every origin dot in the user corner. Ask for the mix the daemon will claim.
-            queue = queue if queue is not None else read_queue_status(ttl_seconds=30.0)
+            queue = queue if queue is not None else self._queue()
             capacity = layout_capacity(self.settings)
             pending = int(queue.get("pendingUserAfterBaseline", queue.get("pendingAfterBaseline", 0)) or 0)
             user_count = max(0, min(pending, capacity))
@@ -653,9 +660,12 @@ class GuiContext:
             )
         self.preview.update()
 
+    def _queue(self) -> dict[str, Any]:
+        return read_queue_status(ttl_seconds=30.0) if self.oracle else {}
+
     def refresh_status(self) -> None:
         status = read_plotter_status()
-        queue = read_queue_status(ttl_seconds=30.0)
+        queue = self._queue()
         total = int(status.get("processed_symbols", 0) or 0)
         pending_users = int(queue.get("pendingUserAfterBaseline", queue.get("pendingAfterBaseline", 0)) or 0)
         progress_percent = float(status.get("sheet_progress_percent", status.get("gcode_progress_percent", 0.0)) or 0.0)

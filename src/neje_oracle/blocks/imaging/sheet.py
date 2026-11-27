@@ -16,7 +16,8 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageFilter
 
-from ..text import shx
+from plotter_core.text import shx
+
 from .modes import Polylines, image_to_polylines
 
 SHAPES = ("rect", "ellipse", "none")

@@ -16,7 +16,8 @@ import math
 from collections.abc import Sequence
 from functools import lru_cache
 
-from ...text import shx
+from plotter_core.text import shx
+
 from ..modes import Polylines, ToneGrid, _clip_point, cell_darkness
 
 # Ascending in *typical* screen weight; _build_ramp resorts this by measured ink, so this

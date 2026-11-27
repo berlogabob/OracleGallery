@@ -34,7 +34,8 @@ from ..ui import (
 def render_machine_rail(ctx: GuiContext) -> None:
     """Machine control that never changes with navigation."""
     with ui.column().classes("machine-rail"):
-        _next_action(ctx)
+        if ctx.oracle:  # START PRINT here is the Oracle sheet queue; the drawing tool prints from CREATE
+            _next_action(ctx)
         _jog_and_zero(ctx)
 
 

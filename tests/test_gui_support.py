@@ -21,12 +21,12 @@ from neje_oracle.blocks.gui.support import (
     read_upload_content_bytes,
     read_upload_event_payload,
 )
+from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet
 from neje_oracle.shared.config import PlotterSettings
 from neje_oracle.shared.gui_settings import GUI_DEFAULTS, GuiSettings, sync_z_from_pulses
 from neje_oracle.shared.models import RuntimeStatus, SystemMode
 from neje_oracle.shared.symbols import load_symbol_scales, save_symbol_scales
 from plotter_core.gcode.direct_svg import create_direct_svg_print_job_from_gui
-from plotter_core.gcode.dry_run import generate_dry_run_sheet
 from plotter_core.gcode.layout import layout_capacity
 
 SIMPLE_SYMBOL = (
@@ -936,8 +936,8 @@ def test_gui_settings_to_plotter_config_carries_optimisation(tmp_path: Path):
 
 
 def test_dry_run_manifest_includes_optimisation_settings(tmp_path: Path):
+    from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet
     from neje_oracle.shared.gui_settings import GuiSettings
-    from plotter_core.gcode.dry_run import generate_dry_run_sheet
 
     symbol_root = tmp_path / "symbols"
     symbol_root.mkdir()

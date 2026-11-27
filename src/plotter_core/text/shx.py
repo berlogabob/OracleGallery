@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ezdxf.fonts import shapefile
 
-from ...shared.config import _repo_root
+from neje_oracle.shared.config import _repo_root
 
 FONT_DIR = _repo_root() / "assets" / "fonts" / "shx"
 
