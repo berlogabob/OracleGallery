@@ -80,21 +80,23 @@ def _jog_and_zero(ctx: GuiContext) -> None:
             safe_action_button("Y+", ctx.jog_y_positive)
             ui.label("")
             safe_action_button("X-", ctx.jog_x_negative)
-            ui.label("")
+            safe_action_button("0", ctx.go_to_work_zero).tooltip(
+                "Go to work zero: pen up, then move to the chosen anchor point of the drawing."
+            )
             safe_action_button("X+", ctx.jog_x_positive)
             ui.label("")
             safe_action_button("Y-", ctx.jog_y_negative)
             ui.label("")
-        with ui.row().classes("gap-1 flex-wrap"):
-            # These four were bare text with no button chrome at all, sitting under filled
-            # buttons that ran the same class of machine command (audit F-007, F-023).
-            safe_action_button("PEN UP", ctx.pen_up)
-            safe_action_button("PEN DOWN", ctx.pen_down)
+        # Same 3-column pad as the jog cross, so every rail button shares one column rule.
+        # Homing is routine setup, not a caution action (audit F-022/F-026); the pen pair were
+        # once bare text with no button chrome (audit F-007, F-023).
+        with button_pad():
             safe_action_button("HOME X", lambda: ctx.home_axis("X"))
+            safe_action_button("HOME ALL", ctx.home_xy)
             safe_action_button("HOME Y", lambda: ctx.home_axis("Y"))
-        # Homing is routine setup, not a caution action; it used to carry the same gold as
-        # STOP SYSTEM, so one colour meant both "do this next" and "halt" (audit F-022/F-026).
-        safe_action_button("HOME ALL", ctx.home_xy).classes("w-full")
+            safe_action_button("PEN UP", ctx.pen_up)
+            ui.label("")
+            safe_action_button("PEN DOWN", ctx.pen_down)
         anchor_buttons: dict[str, Any] = {}
 
         def select_anchor(anchor: str) -> None:
@@ -118,8 +120,5 @@ def _jog_and_zero(ctx: GuiContext) -> None:
         # red fills on one screen diluting the stop family (F-114). Consequential, not a stop.
         stop_button("SET WORK ZERO", ctx.set_work_zero).classes("w-full").tooltip(
             "Fix paper, jog to the chosen drawing anchor point, lower Z and set pen contact, then confirm."
-        )
-        safe_action_button("GO TO WORK ZERO", ctx.go_to_work_zero).classes("w-full").tooltip(
-            "Pen up, then move to work zero: the chosen anchor point of the drawing."
         )
         ctx.ready_labels["message"] = ui.label("-").classes("oracle-helper path-label")
