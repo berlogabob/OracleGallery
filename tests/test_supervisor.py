@@ -1006,3 +1006,17 @@ def test_a_stopped_print_records_its_line_and_resumes_from_it(tmp_path: Path) ->
 
     assert sent[1].rstrip().endswith("G1 X3 Y3\nG1 X4 Y4")
     assert supervisor.paused_print() is None  # finished: nothing left to resume
+
+
+def test_work_offset_falls_back_to_g54_when_the_status_line_has_no_wco(tmp_path: Path) -> None:
+    """2026-11-27: after a reboot the probe had no WCO, the travel check passed, the board hit a soft limit."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    class G54Transport(DryTransport):
+        def send_commands(self, commands, **_kwargs):  # type: ignore[no-untyped-def]
+            return SimpleNamespace(ok=True, message="[G54:105.000,113.000,0.000]\n[G55:0.000,0.000,0.000]\nok")
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, G54Transport)
+    supervisor.probe_fluidnc = lambda *a, **k: SimpleNamespace(controller=SimpleNamespace(work_offset=None))  # type: ignore[method-assign]
+
+    assert supervisor._current_work_offset() == (105.0, 113.0, 0.0)
