@@ -1053,3 +1053,43 @@ def test_blocking_helper_raises_when_task_was_cancelled() -> None:
         pytest.raises(RuntimeError, match="print_uploaded_svg was cancelled"),
     ):
         asyncio.run(ctx._blocking(print_uploaded_svg))
+
+
+def test_format_progress_shows_percent_elapsed_left_and_done_time() -> None:
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+    from neje_oracle.blocks.gui.support import format_progress  # noqa: PLC0415
+
+    now = datetime(2026, 11, 27, 13, 0, tzinfo=UTC)
+    status = {
+        "status": RuntimeStatus.PRINTING.value,
+        "gcode_progress_percent": 62.4,
+        "print_started_at": (now - timedelta(hours=1, minutes=12)).isoformat(),
+        "eta_seconds": 45 * 60,
+    }
+    done = (now + timedelta(minutes=45)).astimezone().strftime("%H:%M")
+    assert format_progress(status, now) == f"62% · 1h12m elapsed · ~45 min left · done ~{done}"
+
+
+def test_format_progress_under_an_hour_and_without_an_eta() -> None:
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+    from neje_oracle.blocks.gui.support import format_progress  # noqa: PLC0415
+
+    now = datetime(2026, 11, 27, 13, 0, tzinfo=UTC)
+    status = {
+        "status": RuntimeStatus.PRINTING.value,
+        "gcode_progress_percent": 5.0,
+        "print_started_at": (now - timedelta(minutes=7)).isoformat(),
+        "eta_seconds": None,
+    }
+    assert format_progress(status, now) == "5% · 7m elapsed"
+
+
+def test_format_progress_is_empty_when_not_printing() -> None:
+    from datetime import UTC, datetime  # noqa: PLC0415
+
+    from neje_oracle.blocks.gui.support import format_progress  # noqa: PLC0415
+
+    idle = {"status": "idle", "gcode_progress_percent": 100.0, "print_started_at": "", "eta_seconds": 10}
+    assert format_progress(idle, datetime.now(tz=UTC)) == ""
