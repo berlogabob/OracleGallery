@@ -383,7 +383,9 @@ class SupervisorService:
 
         return self._stream_gcode(job.gcode, sheet_id=job.sheet_id, label=job.label, gui_settings=gui_settings)
 
-    def print_gcode_file(self, path: Path, *, label: str, gui_settings: GuiSettings) -> ComponentState:
+    def print_gcode_file(
+        self, path: Path, *, label: str, gui_settings: GuiSettings, preflight: bool = True
+    ) -> ComponentState:
         """Stream a G-code file the machine can already run, as the calibration sheets are.
 
         pen_cal writes its ladders as G-code rather than SVG because an SVG cannot carry a
@@ -391,7 +393,9 @@ class SupervisorService:
         took SVG, so the operator had to stream the spool file by hand. This is the missing
         half, and it is the SVG path's own streaming step with the SVG part removed.
         """
-        blocked = self._print_preflight(gui_settings, action="PRINT SHEET", what="G-code sheet")
+        # preflight=False only for a looping frame trace's later laps: the first lap passed it
+        # on the same machine state, and re-running it between laps stopped the loop.
+        blocked = self._print_preflight(gui_settings, action="PRINT SHEET", what="G-code sheet") if preflight else None
         if blocked is not None:
             return blocked
         try:

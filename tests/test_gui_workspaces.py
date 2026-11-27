@@ -1121,7 +1121,8 @@ def _fake_laps(monkeypatch: pytest.MonkeyPatch, ctx: GuiContext, on_lap: Any) ->
 
     laps: list[int] = []
 
-    def lap(*_a: Any, **_k: Any) -> ComponentState:
+    def lap(*_a: Any, preflight: bool = True, **_k: Any) -> ComponentState:
+        assert preflight == (not laps), "only the first lap runs the print preflight"
         laps.append(1)
         on_lap(len(laps))
         return ComponentState(component="print", status=ComponentStatus.STOPPED, message="lap")
