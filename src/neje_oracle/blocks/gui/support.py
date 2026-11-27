@@ -24,7 +24,9 @@ class _NumericField(Protocol):
 
 def _field_or_default(fields: Mapping[str, _NumericField], key: NumericGuiDefaultKey) -> float:
     default = cast(int | float, GUI_DEFAULTS.get(key))
-    return float(fields[key].value or default)
+    value = fields[key].value
+    # Only a cleared field falls back: 0 is a real value (origin 0/0, acceleration 0).
+    return float(default if value is None or value == "" else value)
 
 
 def default_gui_settings_path() -> Path:

@@ -204,6 +204,13 @@ def build_create(ctx: GuiContext) -> None:
             if action is not None:
                 await action()
 
+        async def strip_trace() -> None:
+            ctx.frame_only = True
+            try:
+                await strip_print()
+            finally:
+                ctx.frame_only = False  # a source that bailed early must not turn the next PRINT into a trace
+
         def strip_refresh() -> None:
             action = _active().refresh
             if action is not None:
@@ -212,6 +219,9 @@ def build_create(ctx: GuiContext) -> None:
         with ui.row().classes("create-strip w-full items-center gap-2"):
             refresh_button = safe_action_button("REFRESH PREVIEW", strip_refresh)
             ui.element("div").classes("status-spacer")
+            trace_button = safe_action_button("TRACE FRAME", strip_trace).tooltip(
+                "Fly around the drawing with the pen up, at travel speed, then return home. Nothing is drawn."
+            )
             print_button = primary_action_button("PRINT", strip_print)
 
         def show(mode: object) -> None:
@@ -220,6 +230,7 @@ def build_create(ctx: GuiContext) -> None:
             entry = strip.get(str(mode), Section())
             refresh_button.set_visibility(entry.refresh is not None)
             print_button.set_visibility(entry.print is not None)
+            trace_button.set_visibility(entry.print is not None)
             if entry.print is not None:
                 print_button.set_text(entry.print_label)
             if entry.on_show is not None:

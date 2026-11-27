@@ -59,6 +59,12 @@ def test_field_or_default_uses_gui_defaults_for_cleared_fields() -> None:
     assert GuiSettings().dry_run is False
 
 
+def test_field_or_default_keeps_a_typed_zero() -> None:
+    """Origin 0/0 is the paper corner, not 'cleared': it must not snap back to 25."""
+    assert _field_or_default({"direct_svg_origin_x_mm": SimpleNamespace(value=0)}, "direct_svg_origin_x_mm") == 0.0
+    assert _field_or_default({"direct_svg_origin_x_mm": SimpleNamespace(value="")}, "direct_svg_origin_x_mm") == 25.0
+
+
 def test_gui_settings_load_save_handles_missing_file(tmp_path: Path) -> None:
     settings_path = tmp_path / "runtime" / "gui_settings.json"
     settings = load_gui_settings(settings_path)

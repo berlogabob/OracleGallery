@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -512,6 +513,60 @@ def outline_gcode(
 
     lines.append("G0 X0 Y0")
     return "\n".join(lines) + "\n"
+
+
+def frame_gcode(settings: GuiSettings, plotter: PlotterSettings | None, svg_bytes: bytes) -> str:
+    """Fly the convex hull of what the print would draw, pen UP, then come home.
+
+    Hull points come from the print's own G-code (direct_svg.build_svg_gcode), so origin,
+    the non-negative shift and sampling are exactly what PRINT would send.
+    """
+    import tempfile  # noqa: PLC0415
+
+    from .direct_svg import build_svg_gcode  # noqa: PLC0415 -- direct_svg imports this module
+
+    plotter = plotter or PlotterSettings()
+    with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as handle:
+        handle.write(svg_bytes)
+        path = Path(handle.name)
+    try:
+        print_gcode, _ = build_svg_gcode(path, settings, plotter, title="frame")
+    finally:
+        path.unlink(missing_ok=True)
+    body = print_gcode.strip().splitlines()[:-1]  # drop the trailing "G0 X0 Y0" home move
+    points = [
+        (float(x), float(y))
+        for line in body
+        if (match := re.match(r"G[01] X(-?[\d.]+) Y(-?[\d.]+)", line.strip()))
+        for x, y in [match.groups()]
+    ]
+    hull = convex_hull(points)
+    pen_up = _pen_up_command(plotter.pen_up_command, use_z_servo=plotter.use_z_servo, z_up_mm=settings.z_up_mm)
+    lines = ["; Neje Oracle frame trace -- pen stays up, nothing is drawn", "G21", "G90", pen_up]
+    lines.extend(_rapid_path([*hull, hull[0]]) if hull else [])
+    lines.append("G0 X0 Y0")
+    return "\n".join(lines) + "\n"
+
+
+def convex_hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Andrew's monotone chain; counter-clockwise, no repeated closing point."""
+    pts = sorted(set(points))
+    if len(pts) <= 2:
+        return pts
+
+    def half(seq: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        out: list[tuple[float, float]] = []
+        for p in seq:
+            while (
+                len(out) >= 2
+                and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]))
+                <= 0
+            ):
+                out.pop()
+            out.append(p)
+        return out[:-1]
+
+    return half(pts) + half(pts[::-1])
 
 
 def _rectangle(x0: float, y0: float, x1: float, y1: float) -> list[tuple[float, float]]:

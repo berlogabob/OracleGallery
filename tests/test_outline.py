@@ -11,7 +11,7 @@ import re
 import pytest
 
 from neje_oracle.blocks.gcode.direct_svg import build_svg_polylines
-from neje_oracle.blocks.gcode.pen_cal import outline_gcode
+from neje_oracle.blocks.gcode.pen_cal import convex_hull, frame_gcode, outline_gcode
 from neje_oracle.shared.config import PlotterSettings
 from neje_oracle.shared.gui_settings import GuiSettings
 
@@ -86,6 +86,36 @@ def test_an_svg_with_nothing_drawable_traces_only_the_paper() -> None:
 
 def test_the_head_comes_home() -> None:
     assert outline_gcode(_settings(), PlotterSettings()).strip().endswith("G0 X0 Y0")
+
+
+_SQUARE_WITH_INSIDE = (
+    b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100mm' height='100mm'>"
+    b"<path d='M10,10 L60,10 L60,60 L10,60 Z' stroke='black' fill='none'/>"
+    b"<path d='M30,30 L40,40' stroke='black' fill='none'/></svg>"
+)
+
+
+def test_convex_hull_drops_interior_points() -> None:
+    square = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]
+    assert sorted(convex_hull([*square, (2.0, 2.0), (1.0, 3.0), (4.0, 2.0)])) == sorted(square)
+
+
+def test_the_frame_is_the_hull_of_the_print_and_the_pen_stays_up() -> None:
+    settings = _settings()
+
+    gcode = frame_gcode(settings, PlotterSettings(), _SQUARE_WITH_INSIDE)
+
+    assert not re.search(r"^G1 ", gcode, flags=re.MULTILINE)
+    moves = _moves(gcode)
+    assert moves[-1] == (0.0, 0.0)
+    corners = {
+        (10.0 + 25.0, 10.0 + 25.0),
+        (60.0 + 25.0, 10.0 + 25.0),
+        (60.0 + 25.0, 60.0 + 25.0),
+        (10.0 + 25.0, 60.0 + 25.0),
+    }
+    assert set(moves[:-1]) == corners, "the interior stroke must not appear, and origin must be applied"
+    assert moves[0] == moves[-2], "the frame closes on itself"
 
 
 if __name__ == "__main__":
