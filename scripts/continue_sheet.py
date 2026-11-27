@@ -17,9 +17,11 @@ from neje_oracle.app.supervisor import SupervisorService
 from neje_oracle.shared.models import PlotterControlState
 from neje_oracle.shared.store import PlotterStore
 from oracle.plotter.daemon import PlotterDaemon
+from plotter_core.fluidnc.transport import claim_board
 
 
 def main() -> int:
+    claim_board("scripts/continue_sheet.py")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("rows_done", type=int, help="rows already fully drawn")
     args = parser.parse_args()

@@ -31,11 +31,12 @@ from neje_oracle.app.supervisor import SupervisorService
 from neje_oracle.shared.gui_settings import GuiSettings
 from neje_oracle.shared.models import PlotterRuntimeState, RuntimeStatus
 from neje_oracle.shared.store import PlotterStore
-from plotter_core.fluidnc.transport import PrintStopRequested, _should_send_line
+from plotter_core.fluidnc.transport import PrintStopRequested, _should_send_line, claim_board
 from plotter_core.gcode.estimate import line_times
 
 
 def main() -> int:
+    claim_board("scripts/resume_print.py")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("point", type=Path, help="resume-point JSON")
     parser.add_argument("--stop-file", type=Path, default=Path("logs/STOP_RESUME"))

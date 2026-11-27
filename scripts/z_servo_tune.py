@@ -45,7 +45,7 @@ from math import cos, radians
 from neje_oracle.shared.config import PlotterSettings
 from neje_oracle.shared.z_positions import ZPulseRange
 from neje_oracle.shared.z_positions import pulse_for_z as shared_pulse_for_z
-from plotter_core.fluidnc.transport import FluidNCTransport, discover_fluidnc, settings_for_fluidnc_host
+from plotter_core.fluidnc.transport import FluidNCTransport, claim_board, discover_fluidnc, settings_for_fluidnc_host
 
 MIN_KEY = "$/axes/Z/motor0/rc_servo/min_pulse_us"
 MAX_KEY = "$/axes/Z/motor0/rc_servo/max_pulse_us"
@@ -138,6 +138,7 @@ def prompt(label: str) -> str:
 
 
 def main() -> None:
+    claim_board("scripts/z_servo_tune.py")
     # The hotspot re-deals IPs after every drop: try the configured host, then scan.
     settings = PlotterSettings()
     t = FluidNCTransport(settings)

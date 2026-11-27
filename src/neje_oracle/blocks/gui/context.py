@@ -432,10 +432,7 @@ class GuiContext:
             self.uploaded_svg_label.set_text("No SVG selected")
             ui.notify(state.message, color="positive")
         else:
-            ui.notify(
-                state.last_error or state.message,
-                color="negative" if state.status == ComponentStatus.ERROR else "warning",
-            )
+            self.notify_refusal(state.last_error or state.message, error=state.status == ComponentStatus.ERROR)
         self.refresh_status()
         self.refresh_logs()
 
@@ -474,10 +471,7 @@ class GuiContext:
         if ok:
             ui.notify(state.message, color="positive")
         else:
-            ui.notify(
-                state.last_error or state.message,
-                color="negative" if state.status == ComponentStatus.ERROR else "warning",
-            )
+            self.notify_refusal(state.last_error or state.message, error=state.status == ComponentStatus.ERROR)
         self.refresh_status()
         self.refresh_logs()
         return ok
@@ -1407,11 +1401,16 @@ class GuiContext:
             return
         await self._pen_change_dialog()
 
+    def notify_refusal(self, message: str, *, error: bool = False) -> None:
+        """A refused or failed print stays on screen until dismissed: a 5 s toast read as
+        "DONE does nothing" on 2026-11-27, when the resume was refused for an Alarm."""
+        ui.notify(message, color="negative" if error else "warning", timeout=0, close_button="OK")
+
     async def _pen_change_dialog(self) -> None:
         state = await self._blocking(self.supervisor.park_for_pen_change)
         self.refresh_status()
         if state.status == ComponentStatus.ERROR:
-            ui.notify(state.last_error or state.message, color="negative")
+            self.notify_refusal(state.last_error or state.message, error=True)
             return
         paused = self.supervisor.paused_print()
         where = f"The print resumes from line {paused['sent']}." if paused else "No paused print to resume."
