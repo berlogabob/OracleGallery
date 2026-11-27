@@ -22,6 +22,7 @@ from nicegui import ui
 from ....shared.gui_settings import WORK_ZERO_ANCHORS
 from ..context import GuiContext
 from ..ui import (
+    button_pad,
     card,
     helper_text,
     primary_action_button,
@@ -74,7 +75,7 @@ def _jog_and_zero(ctx: GuiContext) -> None:
             )
         # A real cross. The middle cell used to hold Y-, which put the two Y buttons on the
         # same row as X- and X+ and left the pad reading as four scattered buttons.
-        with ui.grid(columns=3).classes("jog-pad"):
+        with button_pad():
             ui.label("")
             safe_action_button("Y+", ctx.jog_y_positive)
             ui.label("")
@@ -103,7 +104,7 @@ def _jog_and_zero(ctx: GuiContext) -> None:
                 button.props(remove="color outline").props("flat")
             anchor_buttons[anchor].props(remove="flat").props("color=primary outline")
 
-        with ui.grid(columns=3):
+        with button_pad():
             for anchor, symbol in zip(WORK_ZERO_ANCHORS, "↖↑↗←•→↙↓↘", strict=True):
                 button = safe_action_button(symbol, lambda anchor=anchor: select_anchor(anchor))
                 button.tooltip(anchor.replace("_", " ").title())
@@ -118,7 +119,7 @@ def _jog_and_zero(ctx: GuiContext) -> None:
         stop_button("SET WORK ZERO", ctx.set_work_zero).classes("w-full").tooltip(
             "Fix paper, jog to the chosen drawing anchor point, lower Z and set pen contact, then confirm."
         )
-        safe_action_button("GO TO WORK ZERO", ctx.go_to_work_zero).tooltip(
+        safe_action_button("GO TO WORK ZERO", ctx.go_to_work_zero).classes("w-full").tooltip(
             "Pen up, then move to work zero: the chosen anchor point of the drawing."
         )
         ctx.ready_labels["message"] = ui.label("-").classes("oracle-helper path-label")
