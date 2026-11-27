@@ -5,10 +5,11 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from ipaddress import ip_network
 from pathlib import Path
@@ -24,6 +25,50 @@ STATUS_RE = re.compile(r"<([^|>]+)(?:\|([^>]*))?>")
 # protocol keeps the sum of unacked line bytes (including trailing newline)
 # under this ceiling at all times.
 RX_BUFFER = 128
+
+
+class _Board:
+    """Process-wide owner of the board's telnet connection.
+
+    The ESP32 runs out of sockets fast, and a second connection opened while a print
+    streams panicked the board twice on 2026-11-27. Every FluidNCTransport in the process
+    goes through this one object: short commands take `lock` one at a time, and while a
+    print streams nothing opens a socket -- status is read off the stream's own connection
+    and realtime bytes (feed hold, reset) are written into it.
+    """
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.stream_conn: socket.socket | None = None
+        self.stream_http_online = False
+        self.last_status = ""
+
+    def note(self, text: str) -> None:
+        for match in STATUS_RE.finditer(text):
+            self.last_status = match.group(0)
+
+
+BOARD = _Board()
+BUSY_STREAMING = "FluidNC is streaming a print; this waits until the print stops"
+
+
+class _BoardBusy(OSError):
+    pass
+
+
+@contextmanager
+def _board_turn(timeout_seconds: float) -> Iterator[None]:
+    """One short exchange with the board at a time, never during a stream."""
+    if BOARD.stream_conn is not None:
+        raise _BoardBusy(BUSY_STREAMING)
+    if not BOARD.lock.acquire(timeout=timeout_seconds):
+        raise _BoardBusy("FluidNC is busy with another command")
+    try:
+        if BOARD.stream_conn is not None:
+            raise _BoardBusy(BUSY_STREAMING)
+        yield
+    finally:
+        BOARD.lock.release()
 
 
 class PrintStopRequested(RuntimeError):
@@ -51,6 +96,10 @@ def discover_fluidnc(
     timeout_seconds: float = 0.45,
     max_workers: int = 64,
 ) -> FluidNCProbeResult:
+    if BOARD.stream_conn is not None:
+        return FluidNCProbeResult(
+            telnet_port=settings.fluidnc_telnet_port, message=BUSY_STREAMING, last_error=BUSY_STREAMING
+        )
     candidates = hosts or _current_subnet_hosts()
     if not candidates:
         return FluidNCProbeResult(
@@ -173,10 +222,12 @@ class FluidNCTransport:
             telnet_host=self.host,
             telnet_port=self.port,
         )
+        if (stream := BOARD.stream_conn) is not None:
+            return self._probe_from_stream(result, stream)
 
         result.http_online = self._check_http(timeout)
         try:
-            with self._connect(timeout) as conn:
+            with _board_turn(timeout + self.settings.fluidnc_ack_timeout_seconds), self._connect(timeout) as conn:
                 result.telnet_online = True
                 self._drain(conn, timeout_seconds=0.3)
                 status_response = self._query_status(conn, timeout_seconds=timeout)
@@ -195,12 +246,27 @@ class FluidNCTransport:
         result.message = self._probe_message(result)
         return result
 
+    def _probe_from_stream(self, result: FluidNCProbeResult, stream: socket.socket) -> FluidNCProbeResult:
+        """Status during a print, from the stream's own connection: no new socket."""
+        with suppress(OSError):
+            stream.sendall(b"?")  # realtime: the board picks it out between line bytes
+        result.http_online = BOARD.stream_http_online
+        result.telnet_online = True
+        controller = parse_status_response(BOARD.last_status) if BOARD.last_status else FluidNCControllerState()
+        if controller.state == FluidNCState.UNKNOWN:
+            controller.state = FluidNCState.RUN
+        result.controller = controller
+        result.last_response = BOARD.last_status
+        result.ok = True
+        result.message = self._probe_message(result)
+        return result
+
     def send_command(
         self, command: str, *, wait_for_ok: bool = True, timeout_seconds: float | None = None
     ) -> FluidNCCommandResult:
         timeout = timeout_seconds or self.settings.fluidnc_ack_timeout_seconds
         try:
-            with self._connect(self.settings.fluidnc_connect_timeout_seconds) as conn:
+            with self._turn(timeout) as conn:
                 self._drain(conn, timeout_seconds=0.2)
                 if wait_for_ok:
                     return self._send_regular_command_on_connection(conn, command, timeout_seconds=timeout)
@@ -214,7 +280,7 @@ class FluidNCTransport:
         response_lines: list[str] = []
         command_label = " ; ".join(commands)
         try:
-            with self._connect(self.settings.fluidnc_connect_timeout_seconds) as conn:
+            with self._turn(timeout * len(commands)) as conn:
                 self._drain(conn, timeout_seconds=0.2)
                 for command in commands:
                     result = self._send_regular_command_on_connection(conn, command, timeout_seconds=timeout)
@@ -254,8 +320,15 @@ class FluidNCTransport:
 
     def send_realtime(self, byte_command: str | bytes) -> FluidNCCommandResult:
         payload = byte_command.encode("latin1") if isinstance(byte_command, str) else byte_command
+        if (stream := BOARD.stream_conn) is not None:
+            # Feed hold and reset must reach the board mid-print: into the stream's socket.
+            try:
+                stream.sendall(payload)
+                return FluidNCCommandResult(ok=True, command=repr(payload), response_lines=["sent on stream"])
+            except OSError as exc:
+                return FluidNCCommandResult(ok=False, command=repr(payload), error=str(exc))
         try:
-            with self._connect(self.settings.fluidnc_connect_timeout_seconds) as conn:
+            with self._turn(self.settings.fluidnc_ack_timeout_seconds) as conn:
                 conn.sendall(payload)
                 return FluidNCCommandResult(ok=True, command=repr(payload), response_lines=["sent"])
         except OSError as exc:
@@ -346,7 +419,7 @@ class FluidNCTransport:
         if not probe.controller.is_idle:
             raise RuntimeError(f"FluidNC is not idle: {probe.controller.state.value}")
 
-        with _keep_awake(), self._connect(self.settings.fluidnc_connect_timeout_seconds) as conn:
+        with _keep_awake(), self._own_stream(probe.http_online) as conn:
             self._drain(conn, timeout_seconds=0.2)
             total = len(commands)
             stopped_early = False
@@ -505,6 +578,27 @@ class FluidNCTransport:
         except Exception:  # noqa: BLE001
             return False
 
+    @contextmanager
+    def _turn(self, work_seconds: float) -> Iterator[socket.socket]:
+        connect = self.settings.fluidnc_connect_timeout_seconds
+        with _board_turn(connect + work_seconds), self._connect(connect) as conn:
+            yield conn
+
+    @contextmanager
+    def _own_stream(self, http_online: bool) -> Iterator[socket.socket]:
+        connect = self.settings.fluidnc_connect_timeout_seconds
+        if not BOARD.lock.acquire(timeout=connect + self.settings.fluidnc_ack_timeout_seconds):
+            raise RuntimeError("FluidNC is busy with another command; print not started")
+        try:
+            with self._connect(connect) as conn:
+                BOARD.stream_conn, BOARD.stream_http_online, BOARD.last_status = conn, http_online, ""
+                try:
+                    yield conn
+                finally:
+                    BOARD.stream_conn = None
+        finally:
+            BOARD.lock.release()
+
     def _connect(self, timeout_seconds: float) -> socket.socket:
         conn = socket.create_connection((self.host, self.port), timeout=timeout_seconds)
         conn.settimeout(timeout_seconds)
@@ -569,7 +663,10 @@ class FluidNCTransport:
                 data = conn.recv(4096)
                 if not data:
                     raise ConnectionAbortedError("Connection closed by FluidNC")
-                return data.decode("utf-8", "replace")
+                text = data.decode("utf-8", "replace")
+                if conn is BOARD.stream_conn:
+                    BOARD.note(text)
+                return text
             except TimeoutError:
                 return ""
         finally:
