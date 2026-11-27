@@ -508,8 +508,23 @@ def outline_gcode(
             # Sampled at the step the print path itself uses, so this is the extent of the
             # G-code that will actually be sent, not of some other reading of the file.
             x0, y0, x1, y1 = bounds
+            from .direct_svg import (  # noqa: PLC0415 -- direct_svg imports this module
+                anchor_offset,
+                build_svg_polylines,
+            )
+
+            offset_x, offset_y = anchor_offset(settings, build_svg_polylines(settings, svg_bytes))
             lines.append("; artwork bounds")
-            lines.extend(_rapid_path(_rectangle(x0 + origin_x, y0 + origin_y, x1 + origin_x, y1 + origin_y)))
+            lines.extend(
+                _rapid_path(
+                    _rectangle(
+                        x0 + origin_x - offset_x,
+                        y0 + origin_y - offset_y,
+                        x1 + origin_x - offset_x,
+                        y1 + origin_y - offset_y,
+                    )
+                )
+            )
 
     lines.append("G0 X0 Y0")
     return "\n".join(lines) + "\n"

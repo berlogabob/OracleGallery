@@ -34,6 +34,7 @@ from .ui import (
     card,
     danger_action_button,
     helper_text,
+    metric_line,
     mini_metric,
     primary_action_button,
     safe_action_button,
@@ -222,7 +223,17 @@ def build_create(ctx: GuiContext) -> None:
             trace_button = safe_action_button("TRACE FRAME", strip_trace).tooltip(
                 "Fly around the drawing with the pen up, at travel speed, then return home. Nothing is drawn."
             )
+            loop_box = (
+                ui.checkbox("LOOP")
+                .bind_value(ctx, "frame_loop")
+                .tooltip("TRACE FRAME keeps circling the drawing until STOP or PRINT.")
+            )
             print_button = primary_action_button("PRINT", strip_print)
+
+        with ui.column() as ctx.print_progress_card:
+            ctx.print_progress_bar = ui.linear_progress(value=0, show_value=False)
+            ctx.print_progress_label = metric_line("")
+        ctx.print_progress_card.set_visibility(False)
 
         def show(mode: object) -> None:
             for name, box in panes.items():
@@ -231,6 +242,7 @@ def build_create(ctx: GuiContext) -> None:
             refresh_button.set_visibility(entry.refresh is not None)
             print_button.set_visibility(entry.print is not None)
             trace_button.set_visibility(entry.print is not None)
+            loop_box.set_visibility(entry.print is not None)
             if entry.print is not None:
                 print_button.set_text(entry.print_label)
             if entry.on_show is not None:

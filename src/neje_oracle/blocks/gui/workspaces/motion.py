@@ -15,8 +15,11 @@ as a pair of identical buttons two cards apart.
 
 from __future__ import annotations
 
+from typing import Any
+
 from nicegui import ui
 
+from ....shared.gui_settings import WORK_ZERO_ANCHORS
 from ..context import GuiContext
 from ..ui import (
     card,
@@ -91,12 +94,28 @@ def _jog_and_zero(ctx: GuiContext) -> None:
         # Homing is routine setup, not a caution action; it used to carry the same gold as
         # STOP SYSTEM, so one colour meant both "do this next" and "halt" (audit F-022/F-026).
         safe_action_button("HOME ALL", ctx.home_xy).classes("w-full")
+        anchor_buttons: dict[str, Any] = {}
+
+        def select_anchor(anchor: str) -> None:
+            ctx.settings.work_zero_anchor = anchor
+            ctx._save_settings()
+            for button in anchor_buttons.values():
+                button.props(remove="color outline").props("flat")
+            anchor_buttons[anchor].props(remove="flat").props("color=primary outline")
+
+        with ui.grid(columns=3):
+            for anchor, symbol in zip(WORK_ZERO_ANCHORS, "↖↑↗←•→↙↓↘", strict=True):
+                button = safe_action_button(symbol, lambda anchor=anchor: select_anchor(anchor))
+                button.tooltip(anchor.replace("_", " ").title())
+                anchor_buttons[anchor] = button
+                if ctx.settings.work_zero_anchor == anchor:
+                    button.props(remove="flat").props("color=primary outline")
         # Zeroing concludes the jog flow: fix paper, jog to the upper-left origin, lower Z
         # to pen contact, then confirm. It moves the machine's idea of where the sheet is,
         # hence the danger treatment.
         # Danger-outline, not a fourth danger fill: the re-audit found four identical
         # red fills on one screen diluting the stop family (F-114). Consequential, not a stop.
         stop_button("SET WORK ZERO", ctx.set_work_zero).classes("w-full").tooltip(
-            "Fix paper, jog to the upper-left origin, lower Z and set pen contact, then confirm."
+            "Fix paper, jog to the chosen drawing anchor point, lower Z and set pen contact, then confirm."
         )
         ctx.ready_labels["message"] = ui.label("-").classes("oracle-helper path-label")

@@ -11,11 +11,12 @@ state+supervisor bundle, not a DI framework.
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import subprocess
 import time
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -49,6 +50,7 @@ from .settings_io import (
 )
 from .support import (
     _field_or_default,
+    format_progress,
     read_plotter_status,
     read_upload_event_payload,
 )
@@ -137,6 +139,15 @@ class GuiContext:
         # drawing's hull pen-up instead of printing it. Every CREATE source prints through
         # print_svg_payload, so one flag covers them all.
         self.frame_only = False
+        # LOOP checkbox: TRACE FRAME keeps circling until STOP or PRINT. _frame_stop ends the
+        # loop after the lap in flight; _frame_task lets PRINT wait for that lap to finish.
+        self.frame_loop = False
+        self._frame_stop = False
+        self._frame_task: asyncio.Task[Any] | None = None
+        # Live print progress readout for CREATE's strip, shown only while a sheet draws.
+        self.print_progress_card: Any = None
+        self.print_progress_bar: Any = None
+        self.print_progress_label: Any = None
 
         # Shared mutable UI state, populated as workspaces render.
         self.fields: dict[str, Any] = {}
@@ -411,6 +422,10 @@ class GuiContext:
         if self.frame_only:
             self.frame_only = False
             return await self._trace_frame(svg_bytes)
+        if self._frame_task is not None:  # PRINT during a looping trace: finish the lap, then print
+            self._frame_stop = True
+            ui.notify("Finishing the frame lap, then printing...", color="info")
+            await self._frame_task
         ui.notify("Printing SVG...", color="info")
         state = await self._blocking(
             self.supervisor.print_uploaded_svg,
@@ -533,11 +548,19 @@ class GuiContext:
         path = self.supervisor.plotter_settings.spool_root / "frame_trace.gcode"
         ensure_dir(path.parent)
         path.write_text(gcode, encoding="utf-8")
-        ui.notify("Tracing the frame, pen up...", color="info")
-        state = await self._blocking(
-            self.supervisor.print_gcode_file, path, label="frame trace", gui_settings=self.settings
-        )
-        ok = state.status == ComponentStatus.STOPPED
+        ui.notify("Looping the frame, pen up..." if self.frame_loop else "Tracing the frame, pen up...", color="info")
+        self._frame_stop = False
+        self._frame_task = asyncio.current_task()
+        try:
+            while True:
+                state = await self._blocking(
+                    self.supervisor.print_gcode_file, path, label="frame trace", gui_settings=self.settings
+                )
+                ok = state.status == ComponentStatus.STOPPED
+                if not ok or not self.frame_loop or self._frame_stop:
+                    break
+        finally:
+            self._frame_task = None
         ui.notify(state.message if ok else (state.last_error or state.message), color="positive" if ok else "warning")
         self.refresh_status()
         return ok
@@ -580,6 +603,13 @@ class GuiContext:
         self.update_preview(status, queue)
         if self.progress is not None:
             self.progress.value = min(max(progress_percent / 100.0, 0.0), 1.0)
+        progress_text = format_progress(status, datetime.now(tz=UTC))
+        if self.print_progress_card is not None:
+            self.print_progress_card.set_visibility(bool(progress_text))
+            self.print_progress_bar.value = min(
+                max(float(status.get("gcode_progress_percent", 0.0) or 0.0) / 100.0, 0.0), 1.0
+            )
+            self.print_progress_label.set_text(progress_text)
         print_enabled = bool(status.get("print_enabled"))
         status_text = str(status.get("status", "-") or "-").replace("_", " ")
         if self.plotter_labels:
@@ -1271,6 +1301,7 @@ class GuiContext:
 
     @_instrumented("stop_print")
     async def stop_print(self) -> None:
+        self._frame_stop = True  # a looping frame trace must not start another lap
         state = await self._blocking(self.supervisor.stop_print)
         ui.notify(state.message, color="warning")
         self.refresh_status()

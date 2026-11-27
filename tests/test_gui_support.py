@@ -698,9 +698,10 @@ def test_direct_svg_print_offsets_reference_origin_for_negative_artwork(tmp_path
         if line.startswith(("G0 X", "G1 X"))
     ]
 
-    assert min(x for x, _ in points) >= 0
-    assert min(y for _, y in points) >= 0
-    assert "; SVG reference origin maps to X25.000 Y25.000" in job.gcode
+    drawn = points[:-1]  # the trailing home move
+    # Work zero stands for the strokes' top-left corner (work_zero_anchor), not the SVG page's.
+    assert min(x for x, _ in drawn) == pytest.approx(25.0, abs=0.01)
+    assert min(y for _, y in drawn) == pytest.approx(25.0, abs=0.01)
 
 
 def test_upload_content_reader_rewinds_file_like_object() -> None:

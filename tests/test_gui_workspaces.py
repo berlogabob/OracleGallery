@@ -24,6 +24,7 @@ import inspect
 import io
 import math
 from dataclasses import fields as dataclass_fields
+from typing import Any
 
 import pytest
 from nicegui import ui
@@ -1105,3 +1106,56 @@ def test_grid_cell_modes_keep_their_position_across_size_changes() -> None:
     names = list(MODES)
     settings.grid_size = 2
     assert grid_workspace.active_modes(settings) == [names[0], names[1], names[n], names[n + 1]]
+
+
+_FRAME_SVG = (
+    b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100mm' height='100mm'>"
+    b"<path d='M10,10 L60,10 L60,60 Z' stroke='black' fill='none'/></svg>"
+)
+
+
+def _fake_laps(monkeypatch: pytest.MonkeyPatch, ctx: GuiContext, on_lap: Any) -> list[int]:
+    import asyncio  # noqa: F401, PLC0415
+
+    from neje_oracle.shared.models import ComponentState, ComponentStatus  # noqa: PLC0415
+
+    laps: list[int] = []
+
+    def lap(*_a: Any, **_k: Any) -> ComponentState:
+        laps.append(1)
+        on_lap(len(laps))
+        return ComponentState(component="print", status=ComponentStatus.STOPPED, message="lap")
+
+    async def direct(func: Any, *args: Any, **kwargs: Any) -> Any:
+        return func(*args, **kwargs)
+
+    monkeypatch.setattr(ctx.supervisor, "print_gcode_file", lap)
+    monkeypatch.setattr(ctx, "_blocking", direct)
+    monkeypatch.setattr(ctx, "refresh_status", lambda: None)
+    monkeypatch.setattr("neje_oracle.blocks.gui.context.ui.notify", lambda *a, **kw: None)
+    return laps
+
+
+def test_a_looping_frame_circles_until_stop_is_pressed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio  # noqa: PLC0415
+
+    ctx = _new_ctx(monkeypatch)
+    ctx.frame_loop = True
+
+    def stop_on_third(n: int) -> None:
+        if n == 3:
+            ctx._frame_stop = True  # what stop_print sets
+
+    laps = _fake_laps(monkeypatch, ctx, stop_on_third)
+    assert asyncio.run(ctx._trace_frame(_FRAME_SVG)) is True
+    assert len(laps) == 3
+    assert ctx._frame_task is None
+
+
+def test_without_loop_the_frame_flies_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio  # noqa: PLC0415
+
+    ctx = _new_ctx(monkeypatch)
+    laps = _fake_laps(monkeypatch, ctx, lambda n: None)
+    asyncio.run(ctx._trace_frame(_FRAME_SVG))
+    assert len(laps) == 1
