@@ -14,14 +14,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from oracle.symbols.session_generator import build_variant_svg
-from oracle.symbols.svg_normalizer import CANONICAL_BASE_DIAMETER, CANONICAL_CANVAS_SIZE, read_normalized_svg_metadata
-from plotter_core.gcode.layout import _build_layout_for_settings, layout_capacity
-from plotter_core.gcode.svg_gcode import ring_radii_mm, symbol_diameter_for_cell
-
-from ...shared.gui_settings import GuiSettings
-from ...shared.models import RuntimeStatus, SheetPlacement
-from ...shared.origin_markers import (
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import RuntimeStatus, SheetPlacement
+from nejedraw_common.origin_markers import (
     ORIGIN_FILLER_MACBOOK,
     ORIGIN_PREVIEW_COLORS,
     ORIGIN_REAL_MACMINI,
@@ -30,7 +25,12 @@ from ...shared.origin_markers import (
     marker_position_for_origin,
     normalize_origin,
 )
-from ...shared.symbols import list_fillable_symbols, load_symbol_scales
+from nejedraw_common.symbols import list_fillable_symbols, load_symbol_scales
+from oracle.symbols.session_generator import build_variant_svg
+from oracle.symbols.svg_normalizer import CANONICAL_BASE_DIAMETER, CANONICAL_CANVAS_SIZE, read_normalized_svg_metadata
+from plotter_core.gcode.layout import _build_layout_for_settings, layout_capacity
+from plotter_core.gcode.svg_gcode import ring_radii_mm, symbol_diameter_for_cell
+
 from . import tokens
 
 PREVIEW_PX_PER_MM = 2.0

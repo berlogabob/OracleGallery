@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.shared.materials import (
+from nejedraw_common.materials import (
     MATERIAL_FIELDS,
     STARTER_MATERIALS,
     apply_material,
@@ -69,7 +69,7 @@ def test_delete_keeps_the_last_material(tmp_path: Path) -> None:
 
 def test_delete_removes_one_and_leaves_the_rest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "materials.json"
-    monkeypatch.setattr("neje_oracle.shared.materials.MATERIAL_PATH", path)
+    monkeypatch.setattr("nejedraw_common.materials.MATERIAL_PATH", path)
     save_materials({name: dict(values) for name, values in STARTER_MATERIALS.items()}, path)
 
     remaining = delete_material("card", load_materials(path))
@@ -83,7 +83,7 @@ def test_rename_moves_the_value_and_refuses_an_existing_name(tmp_path: Path, mon
     """Landing on an existing name would overwrite another material's measurement, and the
     only other copy of that number is on paper."""
     path = tmp_path / "materials.json"
-    monkeypatch.setattr("neje_oracle.shared.materials.MATERIAL_PATH", path)
+    monkeypatch.setattr("nejedraw_common.materials.MATERIAL_PATH", path)
     save_materials({name: dict(values) for name, values in STARTER_MATERIALS.items()}, path)
     materials = load_materials(path)
 

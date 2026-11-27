@@ -26,7 +26,8 @@ from __future__ import annotations
 
 from nicegui import ui
 
-from ...shared.origin_markers import ALL_ORIGINS, ORIGIN_LABELS, ORIGIN_MARKER_POSITIONS, ORIGIN_PREVIEW_COLORS
+from nejedraw_common.origin_markers import ALL_ORIGINS, ORIGIN_LABELS, ORIGIN_MARKER_POSITIONS, ORIGIN_PREVIEW_COLORS
+
 from . import tokens
 from .context import GuiContext
 from .ui import (

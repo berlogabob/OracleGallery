@@ -38,11 +38,11 @@ from neje_oracle.blocks.gui.workspaces import image as image_workspace
 from neje_oracle.blocks.gui.workspaces import tests as tests_workspace
 from neje_oracle.blocks.gui.workspaces import texture as texture_workspace
 from neje_oracle.blocks.imaging.modes import MODES, image_to_polylines, polylines_to_svg
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.gui_settings import GuiSettings
-from neje_oracle.shared.models import SystemMode
-from neje_oracle.shared.origin_markers import ALL_ORIGINS
-from neje_oracle.shared.pen_profiles import PEN_PROFILE_FIELDS, apply_pen_profile
+from nejedraw_common.config import PlotterSettings
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import SystemMode
+from nejedraw_common.origin_markers import ALL_ORIGINS
+from nejedraw_common.pen_profiles import PEN_PROFILE_FIELDS, apply_pen_profile
 
 
 def _new_ctx(monkeypatch: pytest.MonkeyPatch) -> GuiContext:
@@ -825,7 +825,7 @@ def _to_png(image: Image.Image) -> bytes:
 
 def test_lift_budget_is_a_persisted_image_setting() -> None:
     from neje_oracle.blocks.gui.workspaces import image as image_workspace
-    from neje_oracle.shared import gui_settings
+    from nejedraw_common import gui_settings
 
     assert gui_settings.GUI_DEFAULTS["lift_budget"] == 1024
     assert image_workspace._PERSISTED_IMAGE_KEYS.get("lift_budget") == "lift_budget"
@@ -834,7 +834,7 @@ def test_lift_budget_is_a_persisted_image_setting() -> None:
 
 def test_wave_and_dash_knobs_are_persisted_image_settings() -> None:
     from neje_oracle.blocks.gui.workspaces import image as image_workspace
-    from neje_oracle.shared import gui_settings
+    from nejedraw_common import gui_settings
 
     expected = {
         "wave_orientation": ("wave_orientation", "horizontal"),
@@ -938,8 +938,8 @@ def test_z_tune_card_explains_itself_without_a_z_servo(monkeypatch: pytest.Monke
 def test_jog_z_sends_the_selected_step_and_refuses_the_floor(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 
-    from neje_oracle.shared.gui_settings import z_pulse_range
-    from neje_oracle.shared.z_positions import z_for_pulse
+    from nejedraw_common.gui_settings import z_pulse_range
+    from nejedraw_common.z_positions import z_for_pulse
 
     ctx = _new_ctx(monkeypatch)
     with ui.column():
@@ -990,8 +990,8 @@ def test_capture_z_us_lands_in_the_pulse_field_converted_and_survives_the_pull(
 ) -> None:
     import asyncio
 
-    from neje_oracle.shared.gui_settings import z_pulse_range
-    from neje_oracle.shared.z_positions import pulse_for_z
+    from nejedraw_common.gui_settings import z_pulse_range
+    from nejedraw_common.z_positions import pulse_for_z
 
     ctx = _new_ctx(monkeypatch)
     with ui.column():
@@ -1117,7 +1117,7 @@ _FRAME_SVG = (
 def _fake_laps(monkeypatch: pytest.MonkeyPatch, ctx: GuiContext, on_lap: Any) -> list[int]:
     import asyncio  # noqa: F401, PLC0415
 
-    from neje_oracle.shared.models import ComponentState, ComponentStatus  # noqa: PLC0415
+    from nejedraw_common.models import ComponentState, ComponentStatus  # noqa: PLC0415
 
     laps: list[int] = []
     homes: list[int] = []

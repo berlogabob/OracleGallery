@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from neje_oracle.shared.z_positions import ZPositions, ZPulseRange, pulse_for_z, z_for_pulse
+from nejedraw_common.z_positions import ZPositions, ZPulseRange, pulse_for_z, z_for_pulse
 
 BOARD = ZPulseRange()  # 2100 at Z0, 2400 at Z-25, as the board yaml has it
 
@@ -83,7 +83,7 @@ def test_an_inverted_pair_is_refused_with_its_own_complaint(positions: ZPosition
 def test_millimetres_are_unknown_until_somebody_measures_them() -> None:
     """The shipped state is "nobody has measured this servo", and it says so rather than
     deriving a figure from someone else's machine."""
-    from neje_oracle.shared.z_positions import (
+    from nejedraw_common.z_positions import (
         DEFAULT_REAL_SPAN_MM,
         DEFAULT_REAL_SPAN_US,
         is_measured,

@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.models import FluidNCCommandResult, FluidNCProbeResult, FluidNCState
+from nejedraw_common.config import PlotterSettings
+from nejedraw_common.models import FluidNCCommandResult, FluidNCProbeResult, FluidNCState
 from plotter_core.fluidnc.transport import (
     RX_BUFFER,
     FluidNCTransport,

@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.shared.gui_settings import GuiSettings, gui_settings_to_plotter_config
-from neje_oracle.shared.models import PlotterRuntimeConfig
-from neje_oracle.shared.pen_profiles import (
+from nejedraw_common.gui_settings import GuiSettings, gui_settings_to_plotter_config
+from nejedraw_common.models import PlotterRuntimeConfig
+from nejedraw_common.pen_profiles import (
     PEN_PROFILE_FIELDS,
     STARTER_PROFILES,
     apply_pen_profile,
@@ -179,7 +179,7 @@ def test_delete_keeps_the_last_profile(tmp_path: Path) -> None:
 
 def test_delete_removes_one_and_leaves_the_rest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "pens.json"
-    monkeypatch.setattr("neje_oracle.shared.pen_profiles.PROFILE_PATH", path)
+    monkeypatch.setattr("nejedraw_common.pen_profiles.PROFILE_PATH", path)
     save_pen_profiles({name: dict(values) for name, values in STARTER_PROFILES.items()}, path)
 
     remaining = delete_pen_profile("gel", load_pen_profiles(path))
@@ -193,7 +193,7 @@ def test_rename_moves_the_values_and_refuses_an_existing_name(tmp_path: Path, mo
     """Landing on an existing name would overwrite another pen's measurements, and the
     only other copy of those numbers is on paper."""
     path = tmp_path / "pens.json"
-    monkeypatch.setattr("neje_oracle.shared.pen_profiles.PROFILE_PATH", path)
+    monkeypatch.setattr("nejedraw_common.pen_profiles.PROFILE_PATH", path)
     save_pen_profiles({name: dict(values) for name, values in STARTER_PROFILES.items()}, path)
     profiles = load_pen_profiles(path)
 

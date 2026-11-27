@@ -15,10 +15,10 @@ import pytest
 from test_supervisor import BusyTransport, DryTransport, EmptyRemote, _plotter_settings, _supervisor
 
 from neje_oracle.app.supervisor import SupervisorService
-from neje_oracle.shared.config import OracleSupervisorSettings
-from neje_oracle.shared.gui_settings import GuiSettings
-from neje_oracle.shared.models import ComponentStatus, PlotterReadinessState, RuntimeStatus, SystemMode
-from neje_oracle.shared.store import PlotterStore
+from nejedraw_common.config import OracleSupervisorSettings
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import ComponentStatus, PlotterReadinessState, RuntimeStatus, SystemMode
+from nejedraw_common.store import PlotterStore
 
 _SHEET = "\n".join(
     [

@@ -11,10 +11,10 @@ from nicegui import app, ui
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from nejedraw_common.gui_settings import GUI_DEFAULTS
 from plotter_core.text import shx
 
 from ....blocks.patterns import bank
-from ....shared.gui_settings import GUI_DEFAULTS
 from .. import ui as oracle
 from ..context import GuiContext
 from ..settings_io import load_gui_settings

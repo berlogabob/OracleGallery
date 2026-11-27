@@ -20,8 +20,8 @@ import re
 from pathlib import Path
 
 from neje_oracle.blocks.gui.preview import PREVIEW_PX_PER_MM, build_preview_svg
-from neje_oracle.shared.gui_settings import GuiSettings, gui_settings_to_plotter_config
-from neje_oracle.shared.models import SheetItem
+from nejedraw_common.gui_settings import GuiSettings, gui_settings_to_plotter_config
+from nejedraw_common.models import SheetItem
 from oracle.symbols.svg_normalizer import MAX_SCALE
 from plotter_core.gcode.layout import _build_layout_for_settings
 from plotter_core.gcode.svg_gcode import generate_sheet_gcode, ring_radii_mm
@@ -164,7 +164,7 @@ def test_preview_and_plotter_draw_from_the_same_symbol_pool(tmp_path: Path) -> N
 
     So the machine could fill a cell with a symbol the preview had no way to show.
     """
-    from neje_oracle.shared.symbols import list_base_symbols, list_fillable_symbols
+    from nejedraw_common.symbols import list_base_symbols, list_fillable_symbols
     from oracle.plotter.daemon import _list_placeholder_svg_paths
 
     (tmp_path / "flat.svg").write_text(_EMPTY_SVG)

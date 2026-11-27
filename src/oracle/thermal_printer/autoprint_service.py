@@ -19,7 +19,7 @@ from ipaddress import ip_network
 from pathlib import Path
 from typing import Any
 
-from neje_oracle.shared.config import (
+from nejedraw_common.config import (
     FirebaseSettings,
     _env_float,
     _env_int,

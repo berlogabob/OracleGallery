@@ -6,7 +6,7 @@ import pytest
 
 from neje_oracle.blocks.gui.workspaces.generative import sketch_canvas_mm
 from neje_oracle.blocks.patterns import bank
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.gui_settings import GuiSettings
 
 SQUARE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="20mm" height="20mm">
   <path d="M 10 10 L 90 10 L 90 90 L 10 90 Z" fill="none" stroke="black"/>

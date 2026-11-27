@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from neje_oracle.blocks.gui.support import default_gui_settings_path
-from neje_oracle.shared.config import OracleSupervisorSettings, PlotterSettings, UploaderSettings
+from nejedraw_common.config import OracleSupervisorSettings, PlotterSettings, UploaderSettings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

@@ -35,7 +35,7 @@ from nicegui import ui
 
 from neje_oracle.blocks.gui import screens
 from neje_oracle.blocks.gui.context import GuiContext
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.gui_settings import GuiSettings
 
 REPO = Path(__file__).resolve().parents[1]
 GUI = REPO / "src" / "neje_oracle" / "blocks" / "gui"

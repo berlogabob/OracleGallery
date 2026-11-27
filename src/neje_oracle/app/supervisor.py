@@ -7,14 +7,28 @@ import sys
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import httpx
 
-from oracle.firebase.repository import FirebaseRemoteRepository
-from oracle.plotter.daemon import PlotterDaemon
+from nejedraw_common.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.logging import append_log
+from nejedraw_common.models import (
+    ComponentState,
+    ComponentStatus,
+    PlotterControlState,
+    PlotterReadinessState,
+    PlotterRuntimeConfig,
+    SystemCheckLevel,
+    SystemCheckResult,
+    SystemMode,
+)
+from nejedraw_common.modes import mode_to_control
+from nejedraw_common.store import OracleRuntimeStore, PlotterStore
 from plotter_core.fluidnc.transport import (
     FluidNCTransport,
 )
@@ -26,56 +40,17 @@ from plotter_core.machine import (  # noqa: F401 -- re-exported: tests and scrip
     travel_problem,
 )
 
-from ..shared.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings
-from ..shared.gui_settings import GuiSettings
-from ..shared.logging import append_log
-from ..shared.models import (
-    ComponentState,
-    ComponentStatus,
-    PlotJobLease,
-    PlotStatus,
-    PlotterControlState,
-    PlotterReadinessState,
-    PlotterRuntimeConfig,
-    SystemCheckLevel,
-    SystemCheckResult,
-    SystemMode,
-)
-from ..shared.modes import mode_to_control
-from ..shared.store import OracleRuntimeStore, PlotterStore
 from .system_checks import SystemCheckService
 
+if TYPE_CHECKING:  # the Oracle loads only when the sheet daemon starts: neje-draw never does
+    from oracle.firebase.repository import FirebaseRemoteRepository
+    from oracle.plotter.daemon import PlotterDaemon
 
-class _LocalOnlyPlotterRemote(FirebaseRemoteRepository):
-    def __init__(self) -> None:
-        pass
 
-    def claim_next_plot_job(
-        self,
-        consumer_id: str,
-        *,
-        run_started_at: datetime | None = None,
-        allowed_origins: set[str] | list[str] | tuple[str, ...] | None = None,
-    ) -> PlotJobLease | None:
-        return None
+def _firebase_remote(settings: FirebaseSettings) -> FirebaseRemoteRepository:
+    from oracle.firebase.repository import FirebaseRemoteRepository  # noqa: PLC0415
 
-    def requeue_stale_plot_jobs(self, *, stale_after: timedelta, now: datetime | None = None) -> list[str]:
-        # No Firestore behind this stand-in, so there is nothing to recover.
-        return []
-
-    def update_plot_job(
-        self,
-        session_id: str,
-        status: PlotStatus,
-        *,
-        sheet_id: str = "",
-        sheet_index: int | None = None,
-        error: str = "",
-    ) -> None:
-        return None
-
-    def download_asset(self, storage_path: str, destination: Path) -> None:
-        raise RuntimeError("Local-only plotter remote cannot download Firebase assets")
+    return FirebaseRemoteRepository(settings)
 
 
 class SupervisorService(MachineService):
@@ -95,7 +70,7 @@ class SupervisorService(MachineService):
         self.firebase_settings = firebase_settings or FirebaseSettings()
         self.runtime_store = runtime_store or OracleRuntimeStore(self.settings.runtime_db_path)
         self.plotter_settings = self._apply_saved_fluidnc_endpoint(plotter_settings or PlotterSettings())
-        self.remote_factory = remote_factory or (lambda: FirebaseRemoteRepository(self.firebase_settings))
+        self.remote_factory = remote_factory or (lambda: _firebase_remote(self.firebase_settings))
         self.transport_factory = transport_factory or (lambda resolved_settings: FluidNCTransport(resolved_settings))
         self._plotter_daemon: PlotterDaemon | None = None
         self._plotter_thread: threading.Thread | None = None
@@ -314,6 +289,8 @@ class SupervisorService(MachineService):
                 plotter_store = PlotterStore(self.plotter_settings.db_path)
                 remote = self._create_plotter_remote(config)
                 transport = self.transport_factory(self.plotter_settings)
+                from oracle.plotter.daemon import PlotterDaemon  # noqa: PLC0415
+
                 self._plotter_daemon = PlotterDaemon(
                     self.plotter_settings,
                     plotter_store,
@@ -351,7 +328,9 @@ class SupervisorService(MachineService):
                 last_error=str(exc),
                 heartbeat=True,
             )
-            return _LocalOnlyPlotterRemote()
+            from oracle.plotter.local_remote import LocalOnlyPlotterRemote  # noqa: PLC0415
+
+            return LocalOnlyPlotterRemote()
 
     def stop_plotter(self) -> ComponentState:
         with self._lock:

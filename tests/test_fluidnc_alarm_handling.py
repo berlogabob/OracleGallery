@@ -12,13 +12,13 @@ from typing import Any
 import pytest
 
 from neje_oracle.app.supervisor import FLUIDNC_ERROR_HELP, _enrich_fluidnc_error
-from neje_oracle.shared.models import (
+from nejedraw_common.models import (
     FluidNCCommandResult,
     FluidNCState,
     PlotStatus,
     PlotterRuntimeConfig,
 )
-from neje_oracle.shared.store import PlotterStore
+from nejedraw_common.store import PlotterStore
 from plotter_core.fluidnc.transport import is_failure_response
 
 # --- the response classifier ---------------------------------------------------

@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from neje_oracle.shared.config import UploaderSettings, _repo_root, ensure_dir
-from neje_oracle.shared.origin_markers import ORIGIN_FILLER_MACBOOK, tags_for_origin
+from nejedraw_common.config import UploaderSettings, _repo_root, ensure_dir
+from nejedraw_common.origin_markers import ORIGIN_FILLER_MACBOOK, tags_for_origin
 from oracle.symbols.svg_normalizer import MARK_NAMES, normalize_svg_file
 
 SVG_NS = "http://www.w3.org/2000/svg"

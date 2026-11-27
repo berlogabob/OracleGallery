@@ -6,14 +6,18 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from oracle.plotter.dry_run import generate_dry_run_sheet
+from nejedraw_common.config import (
+    FirebaseSettings,
+    OracleSupervisorSettings,
+    PlotterSettings,
+    UploaderSettings,
+    ensure_dir,
+)
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import FluidNCCommandResult, SystemCheck, SystemCheckLevel, SystemCheckResult, SystemMode
+from nejedraw_common.modes import mode_policy
+from nejedraw_common.symbols import default_idle_root, list_base_symbols
 from plotter_core.fluidnc.transport import FluidNCTransport
-
-from ..shared.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings, ensure_dir
-from ..shared.gui_settings import GuiSettings
-from ..shared.models import FluidNCCommandResult, SystemCheck, SystemCheckLevel, SystemCheckResult, SystemMode
-from ..shared.modes import mode_policy
-from ..shared.symbols import default_idle_root, list_base_symbols
 
 # The same two `$key` reads scripts/z_servo_tune.py uses to print the servo endpoints on
 # screen (read_pulse() there). min_pulse_us is the bottom (Z-25), max_pulse_us the top (Z0) --
@@ -354,6 +358,8 @@ class SystemCheckService:
 
     def _check_gcode_generation(self, gui_settings: GuiSettings) -> SystemCheck:
         try:
+            from oracle.plotter.dry_run import generate_dry_run_sheet  # noqa: PLC0415
+
             output = generate_dry_run_sheet(gui_settings)
         except Exception as exc:  # noqa: BLE001
             return SystemCheck("g-code generation", SystemCheckLevel.CRITICAL, f"G-code generation failed: {exc}")

@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from neje_oracle.shared.models import PlotStatus
+from nejedraw_common.models import PlotStatus
 from oracle.firebase.repository import FirebaseRemoteRepository
 
 NOW = datetime(2026, 8, 7, 16, 0, tzinfo=UTC)

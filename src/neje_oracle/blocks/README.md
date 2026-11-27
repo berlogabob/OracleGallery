@@ -1,31 +1,22 @@
-# Modular Block Architecture
+# Package layout
 
-This package is a modular monolith. Each block owns one operational capability
-and exposes a small import surface through its package and service modules.
+Four packages under `src/`, after the drawing-tool split
+(`planning/2026-11-27_DRAWING_TOOL_SPLIT_PLAN.md`):
 
-## Dependency Rules
+| Package | Owns |
+|---|---|
+| `nejedraw_common` | Settings, models, stores, logging, small helpers. Imports no other package. |
+| `plotter_core` | The machine: `fluidnc` (the one board connection), `gcode`, `text`, `machine.MachineService`. Imports only `nejedraw_common`. |
+| `oracle` | The exhibition: `firebase`, `symbols`, `plotter` (sheet daemon, dry-run sheet), `macmini`, `thermal_printer`. |
+| `neje_oracle` | The GUI (`blocks/gui`), the image and pattern generators (`blocks/imaging`, `blocks/patterns`) and `app` (the supervisor and the system checks). |
 
-- `neje_oracle.shared` contains cross-block configuration, persistence, logging,
-  common models, and small domain helpers. It must not import from `app` or
-  `blocks`.
-- `neje_oracle.blocks.*` may import `shared`.
-- Non-GUI blocks must not import `neje_oracle.blocks.gui`.
-- `neje_oracle.app` composes blocks into runnable applications and may import
-  any block.
-- There are no top-level compatibility wrappers; launchers, tests, and external
-  scripts import directly from `neje_oracle.shared`, `neje_oracle.blocks.*`,
-  or `neje_oracle.app`.
+## Dependency rules
 
-## Block Ownership
-
-- `fluidnc`: FluidNC network transport, probing, and control commands.
-- `gcode`: layout, sampling, SVG-to-G-code generation, and marker geometry.
-- `symbols`: SVG normalization and generated symbol/session assets.
-- `firebase`: Firebase Admin repository and remote SVG normalization.
-- `macmini`: TouchDesigner/Mac mini session ingestion and uploader agent.
-- `thermal_printer`: thermal autoprint and ESP32 receipt-printer integration.
-- `plotter`: plotter daemon loop, sheet materialization, and progress tracking.
-- `gui`: NiceGUI shell, GUI components, workspaces, modes, and UI state.
+- `nejedraw_common` imports nothing from the other three.
+- `plotter_core` imports only `nejedraw_common`.
+- `neje_oracle.blocks.imaging` and `blocks.patterns` never import `oracle`.
+- The GUI and `app` load `oracle` lazily, only in Oracle mode: `neje-draw` runs without it.
+- `tests/test_split_boundaries.py` enforces these rules.
 
 `public_gallery/` remains the Flutter source app. `docs/` remains the committed
 GitHub Pages build output and should only change when the Flutter app or its web

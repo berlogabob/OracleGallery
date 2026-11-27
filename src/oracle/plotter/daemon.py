@@ -9,8 +9,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from neje_oracle.shared.config import SYMBOL_FIT_RATIO, PlotterSettings, ensure_dir
-from neje_oracle.shared.models import (
+from nejedraw_common.config import SYMBOL_FIT_RATIO, PlotterSettings, ensure_dir
+from nejedraw_common.models import (
     ComponentStatus,
     PlotJobLease,
     PlotStatus,
@@ -21,15 +21,15 @@ from neje_oracle.shared.models import (
     SheetItem,
     SheetPlacement,
 )
-from neje_oracle.shared.origin_markers import (
+from nejedraw_common.origin_markers import (
     ALL_ORIGINS,
     DEFAULT_MARKER_DIAMETER_MM,
     ORIGIN_FILLER_MACBOOK,
     marker_position_for_origin,
     normalize_tags,
 )
-from neje_oracle.shared.store import OracleRuntimeStore, PlotterStore
-from neje_oracle.shared.symbols import default_scale_config_path, default_symbol_root, list_fillable_symbols
+from nejedraw_common.store import OracleRuntimeStore, PlotterStore
+from nejedraw_common.symbols import default_scale_config_path, default_symbol_root, list_fillable_symbols
 from oracle.firebase.repository import FirebaseRemoteRepository
 from oracle.symbols.svg_normalizer import (
     DEFAULT_SIMPLIFY_TOLERANCE_MM,

@@ -11,7 +11,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ...shared.config import _repo_root
+from nejedraw_common.config import _repo_root
+
 from .texture import TextureGraph
 
 BANK_DIR = _repo_root() / "assets" / "textures"

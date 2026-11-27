@@ -10,8 +10,8 @@ import re
 
 import pytest
 
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.config import PlotterSettings
+from nejedraw_common.gui_settings import GuiSettings
 from plotter_core.gcode.direct_svg import build_svg_polylines
 from plotter_core.gcode.pen_cal import convex_hull, frame_gcode, outline_gcode
 

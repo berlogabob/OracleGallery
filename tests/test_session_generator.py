@@ -5,9 +5,9 @@ import re
 from pathlib import Path
 from random import Random
 
-from neje_oracle.shared.config import UploaderSettings
-from neje_oracle.shared.models import PublicationResult, PublicStatus, SheetItem, SheetPlacement
-from neje_oracle.shared.store import UploaderStore
+from nejedraw_common.config import UploaderSettings
+from nejedraw_common.models import PublicationResult, PublicStatus, SheetItem, SheetPlacement
+from nejedraw_common.store import UploaderStore
 from oracle.macmini.session_uploader import SessionUploader
 from oracle.symbols.session_generator import (
     build_variant_svg,

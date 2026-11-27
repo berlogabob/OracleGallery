@@ -20,7 +20,7 @@ from nicegui import ui
 from neje_oracle.blocks.gui import ui as oracle
 from neje_oracle.blocks.gui.context import GuiContext
 from neje_oracle.blocks.imaging.modes import polylines_to_svg
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.gui_settings import GuiSettings
 
 _SQUARE = [[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0), (0.0, 0.0)]]
 _SECOND = [[(20.0, 20.0), (30.0, 30.0)]]

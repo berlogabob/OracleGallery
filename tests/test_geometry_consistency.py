@@ -1,5 +1,5 @@
-from neje_oracle.shared.gui_settings import GuiSettings
-from neje_oracle.shared.models import PlotterRuntimeConfig
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import PlotterRuntimeConfig
 
 # Keep these synchronized with echodraw/hardware/GEOMETRY.md, which was corrected against
 # the running controller on 2026-08-07 ($CD: X 255, Y 440, both homing negative to 0).

@@ -22,8 +22,14 @@ from typing import Any, TypeVar
 
 from nicegui import run, ui
 
-from oracle.firebase.queue_status import read_queue_status
-from oracle.plotter.dry_run import generate_dry_run_sheet
+from nejedraw_common import telemetry
+from nejedraw_common.config import ensure_dir
+from nejedraw_common.gui_settings import GUI_DEFAULTS, gui_settings_to_plotter_config, z_pulse_range
+from nejedraw_common.models import ComponentStatus, RuntimeStatus, SystemCheckLevel, SystemMode
+from nejedraw_common.modes import mode_policy
+from nejedraw_common.origin_markers import ALL_ORIGINS
+from nejedraw_common.symbols import list_base_symbols, load_symbol_scales, save_symbol_scales
+from nejedraw_common.z_positions import ZPositions, pulse_for_z, real_mm_between, z_for_pulse
 from plotter_core.gcode.layout import layout_capacity
 from plotter_core.gcode.pen_cal import (
     Z_ABSOLUTE_FLOOR_MM,
@@ -35,15 +41,6 @@ from plotter_core.gcode.pen_cal import (
 from plotter_core.gcode.sampling import compute_effective_sample_step
 
 from ...app.supervisor import SupervisorService
-from ...shared import telemetry
-from ...shared.config import ensure_dir
-from ...shared.gui_settings import GUI_DEFAULTS, gui_settings_to_plotter_config, z_pulse_range
-from ...shared.models import ComponentStatus, RuntimeStatus, SystemCheckLevel, SystemMode
-from ...shared.modes import mode_policy
-from ...shared.origin_markers import ALL_ORIGINS
-from ...shared.symbols import list_base_symbols, load_symbol_scales, save_symbol_scales
-from ...shared.z_positions import ZPositions, pulse_for_z, real_mm_between, z_for_pulse
-from .preview import build_preview_svg, build_realtime_preview_svg
 from .settings_io import (
     load_gui_settings,
     save_gui_settings,
@@ -109,6 +106,34 @@ def _instrumented(name: str) -> Callable[[Callable[..., Any]], Callable[..., Any
         return wrapper
 
     return decorate
+
+
+# The Oracle half (Firebase queue, symbol sheets) loads on first use, so neje-draw, which
+# never calls these, runs without it. Module-level names keep the tests' monkeypatch targets.
+
+
+def read_queue_status(**kwargs: Any) -> dict[str, Any]:
+    from oracle.firebase.queue_status import read_queue_status as read  # noqa: PLC0415
+
+    return read(**kwargs)
+
+
+def generate_dry_run_sheet(*args: Any, **kwargs: Any) -> Any:
+    from oracle.plotter.dry_run import generate_dry_run_sheet as generate  # noqa: PLC0415
+
+    return generate(*args, **kwargs)
+
+
+def build_preview_svg(*args: Any, **kwargs: Any) -> str:
+    from .preview import build_preview_svg as build  # noqa: PLC0415
+
+    return build(*args, **kwargs)
+
+
+def build_realtime_preview_svg(*args: Any, **kwargs: Any) -> str:
+    from .preview import build_realtime_preview_svg as build  # noqa: PLC0415
+
+    return build(*args, **kwargs)
 
 
 _SHARED_SUPERVISORS: dict[object, SupervisorService] = {}
@@ -796,7 +821,7 @@ class GuiContext:
         self.supervisor.refresh_all_status()
 
     def refresh_logs(self) -> None:
-        from ...shared.logging import read_logs
+        from nejedraw_common.logging import read_logs
 
         if self.logs_view is None:
             return

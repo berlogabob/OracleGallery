@@ -6,7 +6,7 @@ eta_seconds/print_started_at existed.
 from __future__ import annotations
 
 from neje_oracle.blocks.gui.context import _format_eta_suffix
-from neje_oracle.shared.models import PlotterRuntimeState, RuntimeStatus
+from nejedraw_common.models import PlotterRuntimeState, RuntimeStatus
 from oracle.plotter.daemon import gcode_stream_eta_seconds, remaining_seconds, sendable_line_indices
 
 

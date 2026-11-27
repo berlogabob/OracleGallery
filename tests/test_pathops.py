@@ -14,7 +14,7 @@ import copy
 import random
 import time
 
-from neje_oracle.shared.pathops import join_with_budget
+from nejedraw_common.pathops import join_with_budget
 
 
 def _points(polylines):

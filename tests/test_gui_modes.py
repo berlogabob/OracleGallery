@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from neje_oracle.shared.models import SystemMode
-from neje_oracle.shared.modes import mode_policy, mode_to_control
+from nejedraw_common.models import SystemMode
+from nejedraw_common.modes import mode_policy, mode_to_control
 
 
 def test_system_modes_map_to_safe_internal_control() -> None:

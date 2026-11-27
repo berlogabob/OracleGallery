@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from neje_oracle.shared.config import FirebaseSettings, OracleSupervisorSettings, firebase_enabled
-from neje_oracle.shared.store import OracleRuntimeStore
+from nejedraw_common.config import FirebaseSettings, OracleSupervisorSettings, firebase_enabled
+from nejedraw_common.store import OracleRuntimeStore
 from oracle.firebase.repository import FirebaseRemoteRepository
 
 _QUEUE_STATUS_CACHE: tuple[datetime, dict[str, Any]] | None = None
