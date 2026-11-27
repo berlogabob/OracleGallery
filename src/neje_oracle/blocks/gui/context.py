@@ -144,6 +144,7 @@ class GuiContext:
         self.frame_loop = False
         self._frame_stop = False
         self._frame_task: asyncio.Task[Any] | None = None
+        self.trace_button: Any = None
         # Live print progress readout for CREATE's strip, shown only while a sheet draws.
         self.print_progress_card: Any = None
         self.print_progress_bar: Any = None
@@ -538,6 +539,17 @@ class GuiContext:
         self.refresh_status()
         self.refresh_logs()
 
+    def _set_trace_button(self, text: str) -> None:
+        if self.trace_button is not None:
+            self.trace_button.set_text(text)
+
+    def tracing(self) -> bool:
+        """A frame trace owns the controller: nothing else may open a connection until it ends."""
+        if self._frame_task is None:
+            return False
+        ui.notify("A frame trace is running -- press STOP TRACE first.", color="warning")
+        return True
+
     async def _trace_frame(self, svg_bytes: bytes) -> bool:
         """Fly the hull of what PRINT would draw, pen up, then home. Nothing is drawn."""
         try:
@@ -553,6 +565,7 @@ class GuiContext:
         ui.notify("Looping the frame, pen up..." if self.frame_loop else "Tracing the frame, pen up...", color="info")
         self._frame_stop = False
         self._frame_task = asyncio.current_task()
+        self._set_trace_button("STOP TRACE")
         try:
             first = True
             while True:
@@ -562,12 +575,13 @@ class GuiContext:
                     label="frame trace",
                     gui_settings=self.settings,
                     preflight=first,
+                    should_stop=lambda: self._frame_stop,
                 )
                 first = False
                 ok = state.status == ComponentStatus.STOPPED
                 if not ok or not self.frame_loop or self._frame_stop:
                     break
-            if not first and self.frame_loop:  # laps end on the hull; come home once, at the end
+            if ok and (self.frame_loop or self._frame_stop):  # loop laps and a stopped lap end off home
                 home = path.with_name("frame_home.gcode")
                 home.write_text("G90\nG0 X0 Y0\n", encoding="utf-8")
                 await self._blocking(
@@ -579,6 +593,7 @@ class GuiContext:
                 )
         finally:
             self._frame_task = None
+            self._set_trace_button("TRACE FRAME")
         ui.notify(state.message if ok else (state.last_error or state.message), color="positive" if ok else "warning")
         self.refresh_status()
         return ok
@@ -861,6 +876,8 @@ class GuiContext:
     async def start_print(self) -> None:
         self.pull_settings_from_fields()
         self._save_settings()
+        if self.tracing():
+            return
         ui.notify("Checking plotter before START PRINT...", color="info")
         if not await self.run_system_check():
             self.refresh_status()
@@ -878,6 +895,8 @@ class GuiContext:
         self.refresh_status()
 
     async def start_test_print(self) -> None:
+        if self.tracing():
+            return
         self.set_system_mode(SystemMode.TEST, notify=False)
         self.pull_settings_from_fields()
         self._save_settings()
@@ -1070,6 +1089,8 @@ class GuiContext:
         self.restore_workspace()
 
     async def check_fluidnc(self, *, scan: bool = False) -> None:
+        if self._frame_task is not None:  # a second connection mid-stream crashed the board (2026-11-27)
+            return
         notify_if_connected("Checking FluidNC...", color="info")
         try:
             probe = await self._blocking(self.supervisor.probe_fluidnc, scan=scan)

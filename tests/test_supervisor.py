@@ -903,3 +903,29 @@ def test_go_to_work_zero_lifts_the_pen_before_it_moves(tmp_path: Path) -> None:
 
     assert "G0 X0 Y0" in transport.commands
     assert transport.commands.index("G0 Z0.000") < transport.commands.index("G0 X0 Y0")
+
+
+def test_a_stopped_direct_stream_is_a_graceful_stop_not_a_failure(tmp_path: Path) -> None:
+    """STOP TRACE ends the stream through should_stop; the transport raises PrintStopRequested
+    only once the controller is Idle, so it must read as stopped, not as an error."""
+    from neje_oracle.blocks.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
+    from neje_oracle.shared.models import ComponentStatus  # noqa: PLC0415
+
+    seen: list[bool] = []
+
+    class StoppingTransport(DryTransport):
+        def send(self, *, should_stop=None, **_kwargs):  # type: ignore[no-untyped-def]
+            seen.append(should_stop is not None and should_stop())
+            raise PrintStopRequested("stopped")
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, StoppingTransport)
+    path = tmp_path / "frame_trace.gcode"
+    path.write_text("G0 X1 Y1\n", encoding="utf-8")
+
+    state = supervisor.print_gcode_file(
+        path, label="frame trace", gui_settings=GuiSettings(), preflight=False, should_stop=lambda: True
+    )
+
+    assert seen == [True]
+    assert state.status == ComponentStatus.STOPPED
+    assert "stopped" in state.message

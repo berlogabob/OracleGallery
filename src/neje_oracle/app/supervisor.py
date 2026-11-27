@@ -16,7 +16,12 @@ from urllib.parse import urlparse
 import httpx
 
 from ..blocks.firebase.repository import FirebaseRemoteRepository
-from ..blocks.fluidnc.transport import FluidNCTransport, discover_fluidnc, settings_for_fluidnc_host
+from ..blocks.fluidnc.transport import (
+    FluidNCTransport,
+    PrintStopRequested,
+    discover_fluidnc,
+    settings_for_fluidnc_host,
+)
 from ..blocks.gcode.direct_svg import create_direct_svg_print_job_from_gui
 from ..blocks.gcode.estimate import limits_for, line_times
 from ..blocks.gcode.pen_cal import Z_ABSOLUTE_FLOOR_MM
@@ -384,7 +389,13 @@ class SupervisorService:
         return self._stream_gcode(job.gcode, sheet_id=job.sheet_id, label=job.label, gui_settings=gui_settings)
 
     def print_gcode_file(
-        self, path: Path, *, label: str, gui_settings: GuiSettings, preflight: bool = True
+        self,
+        path: Path,
+        *,
+        label: str,
+        gui_settings: GuiSettings,
+        preflight: bool = True,
+        should_stop: Callable[[], bool] | None = None,
     ) -> ComponentState:
         """Stream a G-code file the machine can already run, as the calibration sheets are.
 
@@ -410,7 +421,12 @@ class SupervisorService:
                 "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
             )
         return self._stream_gcode(
-            gcode, sheet_id=path.stem, label=label, gui_settings=gui_settings, kind="G-code sheet"
+            gcode,
+            sheet_id=path.stem,
+            label=label,
+            gui_settings=gui_settings,
+            kind="G-code sheet",
+            should_stop=should_stop,
         )
 
     def _stream_gcode(
@@ -421,6 +437,7 @@ class SupervisorService:
         label: str,
         gui_settings: GuiSettings,
         kind: str = "Uploaded SVG",
+        should_stop: Callable[[], bool] | None = None,
     ) -> ComponentState:
         """Send one G-code document, reporting progress, ETA and the outcome.
 
@@ -481,7 +498,16 @@ class SupervisorService:
                 sheet_id=sheet_id,
                 dry_run=False,
                 progress_callback=record_progress,
+                should_stop=should_stop,
             )
+        except PrintStopRequested:
+            # Graceful: the stream drained and the controller is Idle, not in Alarm.
+            message = f"{kind} stopped: {label}"
+            plotter_store.save_runtime_state(
+                PlotterRuntimeState(status=RuntimeStatus.OPERATOR_PAUSED, message=message, current_sheet_id=sheet_id)
+            )
+            append_log("plotter", message, settings=self.settings)
+            return self.runtime_store.set_component("print", ComponentStatus.STOPPED, message=message)
         except Exception as exc:  # noqa: BLE001
             message = f"{kind} print failed: {exc}"
             plotter_store.save_runtime_state(
