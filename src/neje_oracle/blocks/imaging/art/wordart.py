@@ -30,7 +30,8 @@ from __future__ import annotations
 import math
 from functools import lru_cache
 
-from ...text import shx
+from plotter_core.text import shx
+
 from ..modes import Polylines, ToneGrid, _clip_point, cell_darkness
 
 HELP = "A typed sentence, flowed across scanlines; darker cells get bigger, tighter-set type."

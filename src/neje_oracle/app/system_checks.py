@@ -6,8 +6,8 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet
 from plotter_core.fluidnc.transport import FluidNCTransport
-from plotter_core.gcode.dry_run import generate_dry_run_sheet
 
 from ..shared.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings, ensure_dir
 from ..shared.gui_settings import GuiSettings

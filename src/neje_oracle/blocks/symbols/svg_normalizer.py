@@ -3,17 +3,20 @@ from __future__ import annotations
 import json
 import random
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
 from pathlib import Path
 
 from svgpathtools import svg2paths2
 
+from plotter_core.gcode.svg_metadata import (
+    CANONICAL_BASE_DIAMETER,
+    CANONICAL_CANVAS_SIZE,
+    read_normalized_svg_metadata,
+)
+
 SVG_NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG_NS)
 
-CANONICAL_CANVAS_SIZE = 1000.0
 CANONICAL_CENTER = CANONICAL_CANVAS_SIZE / 2.0
-CANONICAL_BASE_DIAMETER = 720.0
 CANONICAL_IDLE_INNER_DIAMETER = 676.0
 MIN_SCALE = 0.3
 MAX_SCALE = 5.0
@@ -39,15 +42,6 @@ MARK_NAMES = [
     "THE STILL BLADE",
     "THE HOLLOW SUN",
 ]
-
-
-@dataclass(frozen=True)
-class NormalizedSvgMetadata:
-    normalized: bool
-    scale: float
-    base_diameter: float
-    canvas_size: float
-    center_y_offset: float = 0.0
 
 
 def normalize_svg_file(
@@ -130,17 +124,6 @@ def normalize_svg_root(
         "</g>\n"
         "</g>\n"
         "</svg>\n"
-    )
-
-
-def read_normalized_svg_metadata(svg_path: Path) -> NormalizedSvgMetadata:
-    root = ET.parse(svg_path).getroot()
-    return NormalizedSvgMetadata(
-        normalized=root.get("data-neje-normalized") == "true",
-        scale=_read_float_attr(root, "data-neje-scale", 1.0),
-        base_diameter=_read_float_attr(root, "data-neje-base-diameter", CANONICAL_BASE_DIAMETER),
-        canvas_size=_read_float_attr(root, "data-neje-canvas-size", CANONICAL_CANVAS_SIZE),
-        center_y_offset=_read_float_attr(root, "data-neje-center-y-offset", 0.0),
     )
 
 
@@ -294,16 +277,6 @@ def _read_float(element: ET.Element, key: str) -> float | None:
         return float(raw_value)
     except ValueError:
         return None
-
-
-def _read_float_attr(element: ET.Element, key: str, default: float) -> float:
-    raw_value = element.get(key)
-    if raw_value is None:
-        return default
-    try:
-        return float(raw_value)
-    except ValueError:
-        return default
 
 
 def _bounded_scale(scale: float) -> float:

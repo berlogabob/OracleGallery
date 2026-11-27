@@ -14,8 +14,8 @@ from .ui import client_timer, estop_button, safe_action_button, stop_button, war
 from .workspaces import generative, motion, texture
 
 
-def build_page() -> None:
-    ctx = GuiContext()
+def build_page(*, oracle: bool = True) -> None:
+    ctx = GuiContext(oracle=oracle)
 
     # Quasar theme, from the same tokens as the CSS. positive/negative/warning are
     # seeded too, so a toast or any Quasar-coloured element lands on the palette instead
@@ -35,13 +35,14 @@ def build_page() -> None:
         # cost 40px, and everything the operator glances at -- where am I, what state, how do
         # I stop -- sits on a single line. E-STOP keeps its isolation gap (Fluidd #250).
         with ui.row().classes("top-bar w-full items-center gap-2"):
-            ui.label("ORACLE").classes("oracle-title top-title")
+            ui.label("ORACLE" if oracle else "DRAW").classes("oracle-title top-title")
             with ui.tabs(on_change=lambda event: ctx.workspace_changed(event.value)).classes(
                 "workspace-tabs"
             ) as workspace_tabs:
                 # Three phases of the job, not seven module names. Connecting, homing and
                 # zeroing are on none of them -- they are in the machine rail.
                 print_tab = ui.tab("print", label="PRINT")
+                print_tab.set_visibility(oracle)  # the Oracle sheet queue
                 create_tab = ui.tab("create", label="CREATE")
                 setup_tab = ui.tab("setup", label="SETUP")
             workspace_tabs.value = ctx.active_workspace["value"]
@@ -60,6 +61,7 @@ def build_page() -> None:
                 value=ctx.settings.system_mode == SystemMode.EXHIBITION.value,
                 on_change=lambda event: ctx.run_profile_changed(event.value),
             ).tooltip("ON: a run must have the Firebase queue (exhibition). OFF: local-only verification prints.")
+            ctx.run_profile_select.set_visibility(oracle)
             ui.element("div").classes("status-spacer")
             stop_button("STOP PRINT", ctx.stop_print).tooltip(
                 "Pauses the current print (feed hold). The machine keeps its position."
@@ -91,7 +93,8 @@ def build_page() -> None:
                 motion.render_machine_rail(ctx)
             with ui.tab_panels(workspace_tabs, value=ctx.active_workspace["value"]).classes("w-full h-full"):
                 with ui.tab_panel(print_tab).classes("p-0"):
-                    screens.build_print(ctx)
+                    if oracle:
+                        screens.build_print(ctx)
                 with ui.tab_panel(create_tab).classes("p-0"):
                     screens.build_create(ctx)
                 with ui.tab_panel(setup_tab).classes("p-0"):
@@ -99,6 +102,15 @@ def build_page() -> None:
 
     client_timer(2.0, ctx.refresh_status)
     ctx.persist_and_refresh()
+
+
+def _register_drawing_routes() -> None:
+    from nicegui import app
+
+    web_root = Path(__file__).resolve().parents[4] / "echodraw" / "generative-core" / "web"
+    app.add_static_files("/generative", str(web_root))
+    generative.register_routes()
+    texture.register_routes()
 
 
 def main() -> None:
@@ -122,17 +134,20 @@ def main() -> None:
         print("=" * 70 + "\n")
         sys.exit(1)
 
-    from nicegui import app
-
-    web_root = Path(__file__).resolve().parents[4] / "echodraw" / "generative-core" / "web"
-    app.add_static_files("/generative", str(web_root))
-    generative.register_routes()
-    texture.register_routes()
-
+    _register_drawing_routes()
     ui.page("/")(build_page)
     host = os.getenv("NEJE_GUI_HOST", "127.0.0.1")
     port = int(os.getenv("NEJE_GUI_PORT", "8787"))
     ui.run(host=host, port=port, reload=False, title="Oracle Operator")
+
+
+def main_draw() -> None:
+    """neje-draw: the drawing tool alone -- CREATE and SETUP, no sheet queue or Firebase."""
+    _register_drawing_routes()
+    ui.page("/")(lambda: build_page(oracle=False))
+    host = os.getenv("NEJE_GUI_HOST", "127.0.0.1")
+    port = int(os.getenv("NEJE_DRAW_PORT", "8788"))
+    ui.run(host=host, port=port, reload=False, title="NejeDraw")
 
 
 if __name__ == "__main__":

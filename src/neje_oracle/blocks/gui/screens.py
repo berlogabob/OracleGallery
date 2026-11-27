@@ -290,8 +290,9 @@ def build_setup(ctx: GuiContext) -> None:
         boxes["advanced"] = ui.column().classes("w-full gap-2")
         with boxes["advanced"]:
             calibration_sections["advanced"].root.move(boxes["advanced"])
-            with ui.expansion("Diagnostics", icon="build").classes("w-full oracle-card compact-card"):
-                work.build_diagnostics(ctx)
+            if ctx.oracle:  # Mac mini uploader and thermal printer: exhibition services only
+                with ui.expansion("Diagnostics", icon="build").classes("w-full oracle-card compact-card"):
+                    work.build_diagnostics(ctx)
 
         def show(section: object) -> None:
             for name, box in boxes.items():
