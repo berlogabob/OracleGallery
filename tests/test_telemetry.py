@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from neje_oracle.shared import telemetry
-from neje_oracle.shared.config import OracleSupervisorSettings
+from nejedraw_common import telemetry
+from nejedraw_common.config import OracleSupervisorSettings
 
 
 def _events() -> list[dict]:
@@ -34,8 +34,8 @@ def test_emergency_stop_writes_events(monkeypatch: pytest.MonkeyPatch) -> None:
     """Same fake pattern as the jog tests: the supervisor and UI are stubbed so the
     coroutine exercises only the telemetry wiring, not FluidNC or run.io_bound."""
     from neje_oracle.blocks.gui.context import GuiContext
-    from neje_oracle.shared.gui_settings import GuiSettings
-    from neje_oracle.shared.models import ComponentState, ComponentStatus
+    from nejedraw_common.gui_settings import GuiSettings
+    from nejedraw_common.models import ComponentState, ComponentStatus
 
     monkeypatch.setattr("neje_oracle.blocks.gui.context.load_gui_settings", lambda *a, **k: GuiSettings())
     ctx = GuiContext()

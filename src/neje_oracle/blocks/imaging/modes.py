@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
-from neje_oracle.shared.pathops import join_with_budget
+from nejedraw_common.pathops import join_with_budget
 
 Polylines = list[list[tuple[float, float]]]
 

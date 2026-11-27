@@ -5,9 +5,9 @@ from dataclasses import replace
 from pathlib import Path
 
 from neje_oracle.app.supervisor import SupervisorService
-from neje_oracle.shared.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings
-from neje_oracle.shared.gui_settings import GuiSettings
-from neje_oracle.shared.models import (
+from nejedraw_common.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import (
     ComponentStatus,
     FluidNCCommandResult,
     FluidNCControllerState,
@@ -19,7 +19,7 @@ from neje_oracle.shared.models import (
     RuntimeStatus,
     SystemMode,
 )
-from neje_oracle.shared.store import OracleRuntimeStore, PlotterStore
+from nejedraw_common.store import OracleRuntimeStore, PlotterStore
 
 
 class EmptyRemote:
@@ -908,7 +908,7 @@ def test_go_to_work_zero_lifts_the_pen_before_it_moves(tmp_path: Path) -> None:
 def test_a_stopped_direct_stream_is_a_graceful_stop_not_a_failure(tmp_path: Path) -> None:
     """STOP TRACE ends the stream through should_stop; the transport raises PrintStopRequested
     only once the controller is Idle, so it must read as stopped, not as an error."""
-    from neje_oracle.shared.models import ComponentStatus  # noqa: PLC0415
+    from nejedraw_common.models import ComponentStatus  # noqa: PLC0415
     from plotter_core.fluidnc.transport import PrintStopRequested  # noqa: PLC0415
 
     seen: list[bool] = []
@@ -933,7 +933,7 @@ def test_a_stopped_direct_stream_is_a_graceful_stop_not_a_failure(tmp_path: Path
 
 def test_a_clean_home_clears_a_stale_print_error(tmp_path: Path) -> None:
     """The state chip read ERROR from a dead stream's runtime row after reboot and homing."""
-    from neje_oracle.shared.models import PlotterRuntimeState, RuntimeStatus  # noqa: PLC0415
+    from nejedraw_common.models import PlotterRuntimeState, RuntimeStatus  # noqa: PLC0415
 
     supervisor, _ = _supervisor_with_transport(tmp_path, DryTransport)
     store = PlotterStore(supervisor.plotter_settings.db_path)
@@ -1025,3 +1025,29 @@ def test_work_offset_falls_back_to_g54_when_the_status_line_has_no_wco(tmp_path:
     supervisor.probe_fluidnc = lambda *a, **k: SimpleNamespace(controller=SimpleNamespace(work_offset=None))  # type: ignore[method-assign]
 
     assert supervisor._current_work_offset() == (105.0, 113.0, 0.0)
+
+
+def test_a_fresh_boot_alarm_saves_the_boards_startup_log(tmp_path: Path) -> None:
+    """Four resets on 2026-11-27 left no trace: the next boot overwrites $SS."""
+    from nejedraw_common.models import (  # noqa: PLC0415
+        FluidNCCommandResult,
+        FluidNCControllerState,
+        FluidNCProbeResult,
+        FluidNCState,
+    )
+
+    class Board(DryTransport):
+        def send_command(self, command, **_kwargs):  # type: ignore[no-untyped-def]
+            return FluidNCCommandResult(ok=True, command=command, response_lines=[f"reply to {command}"])
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, Board)
+    reset = FluidNCProbeResult(
+        ok=True,
+        controller=FluidNCControllerState(state=FluidNCState.ALARM, machine_position=(0.0, 0.0, 0.0)),
+    )
+
+    supervisor._reconcile_readiness_with_controller(reset)
+
+    saved = list((supervisor.plotter_settings.spool_root.parent / "logs" / "fluidnc_resets").glob("reset_*.txt"))
+    assert len(saved) == 1
+    assert "reply to $SS" in saved[0].read_text() and "reply to [ESP420]" in saved[0].read_text()

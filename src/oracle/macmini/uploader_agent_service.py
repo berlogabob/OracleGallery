@@ -9,8 +9,8 @@ from typing import Any
 import uvicorn
 from fastapi import FastAPI
 
-from neje_oracle.shared.config import FirebaseSettings, UploaderSettings
-from neje_oracle.shared.store import UploaderStore
+from nejedraw_common.config import FirebaseSettings, UploaderSettings
+from nejedraw_common.store import UploaderStore
 from oracle.firebase.repository import FirebaseRemoteRepository
 from oracle.macmini.session_uploader import SessionUploader
 

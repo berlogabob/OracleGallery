@@ -4,11 +4,11 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from neje_oracle.shared.config import SYMBOL_FIT_RATIO, PlotterSettings, ensure_dir
-from neje_oracle.shared.gui_settings import GuiSettings, gui_settings_to_plotter_config
-from neje_oracle.shared.models import SheetItem
-from neje_oracle.shared.origin_markers import ORIGIN_FILLER_MACBOOK, marker_position_for_origin, normalize_tags
-from neje_oracle.shared.symbols import list_base_symbols, load_symbol_scales
+from nejedraw_common.config import SYMBOL_FIT_RATIO, PlotterSettings, ensure_dir
+from nejedraw_common.gui_settings import GuiSettings, gui_settings_to_plotter_config
+from nejedraw_common.models import SheetItem
+from nejedraw_common.origin_markers import ORIGIN_FILLER_MACBOOK, marker_position_for_origin, normalize_tags
+from nejedraw_common.symbols import list_base_symbols, load_symbol_scales
 from oracle.symbols.svg_normalizer import normalize_svg_file
 from plotter_core.gcode.layout import _build_layout_for_settings, layout_capacity
 from plotter_core.gcode.sampling import compute_effective_sample_step

@@ -13,9 +13,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from nejedraw_common.config import _repo_root
 from plotter_core.gcode.svg_gcode import svg_to_polylines_mm
-
-from ...shared.config import _repo_root
 
 BANK_DIR = _repo_root() / "assets" / "patterns"
 

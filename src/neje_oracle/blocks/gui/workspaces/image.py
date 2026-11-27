@@ -9,6 +9,8 @@ from typing import Any
 
 from nicegui import ui
 
+from nejedraw_common.gui_settings import GuiSettings
+
 from ....blocks.imaging.art import ascii as art_ascii
 from ....blocks.imaging.art import barcode as art_barcode
 from ....blocks.imaging.art import bricks as art_bricks
@@ -57,7 +59,6 @@ from ....blocks.imaging.sheet import (
 from ....blocks.patterns import bank
 from ....blocks.patterns.ingest import DEFAULT_MODE as DEFAULT_MOTIF_MODE
 from ....blocks.patterns.ingest import CropBox, crop_image, image_to_motif_polylines, motif_svg
-from ....shared.gui_settings import GuiSettings
 from .. import ui as oracle
 from ..context import GuiContext
 from ..support import read_upload_event_payload

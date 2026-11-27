@@ -11,16 +11,16 @@ from typing import Any
 
 from nicegui import ui
 
-from ....shared.gui_settings import GUI_DEFAULTS, NumericGuiDefaultKey
-from ....shared.materials import (
+from nejedraw_common.gui_settings import GUI_DEFAULTS, NumericGuiDefaultKey
+from nejedraw_common.materials import (
     apply_material,
     capture_material,
     delete_material,
     load_materials,
     save_materials,
 )
-from ....shared.origin_markers import ALL_ORIGINS, ORIGIN_LABELS
-from ....shared.pen_profiles import (
+from nejedraw_common.origin_markers import ALL_ORIGINS, ORIGIN_LABELS
+from nejedraw_common.pen_profiles import (
     PEN_PROFILE_FIELDS,
     apply_pen_profile,
     capture_pen_profile,
@@ -30,7 +30,8 @@ from ....shared.pen_profiles import (
     rename_pen_profile,
     save_pen_profiles,
 )
-from ....shared.z_positions import is_measured, mm_per_us, real_mm_between
+from nejedraw_common.z_positions import is_measured, mm_per_us, real_mm_between
+
 from ..context import GuiContext
 from ..ui import (
     Section,

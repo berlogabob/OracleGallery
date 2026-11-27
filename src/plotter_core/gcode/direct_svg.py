@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from neje_oracle.shared.config import PlotterSettings, ensure_dir
-from neje_oracle.shared.gui_settings import WORK_ZERO_ANCHORS, GuiSettings, gui_settings_to_plotter_config
+from nejedraw_common.config import PlotterSettings, ensure_dir
+from nejedraw_common.gui_settings import WORK_ZERO_ANCHORS, GuiSettings, gui_settings_to_plotter_config
 
 from .sampling import compute_effective_sample_step
 from .svg_gcode import generate_absolute_svg_gcode, svg_to_polylines_mm

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.gui_settings import GuiSettings
 from plotter_core.gcode.pen_cal import (
     Z_ABSOLUTE_FLOOR_MM,
     PenCalRanges,

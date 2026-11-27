@@ -11,17 +11,18 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from ...shared.config import OracleSupervisorSettings, ensure_parent
-from ...shared.gui_settings import (
+from nejedraw_common.config import OracleSupervisorSettings, ensure_parent
+from nejedraw_common.gui_settings import (
     GUI_DEFAULTS,
     GuiSettings,
     _repair_xy_acceleration,
     gui_settings_to_plotter_config,
     sync_z_from_pulses,
 )
-from ...shared.models import SystemMode
-from ...shared.store import OracleRuntimeStore
-from ...shared.z_positions import PULSE_CEILING_US, PULSE_FLOOR_US, ZPulseRange, pulse_for_z
+from nejedraw_common.models import SystemMode
+from nejedraw_common.store import OracleRuntimeStore
+from nejedraw_common.z_positions import PULSE_CEILING_US, PULSE_FLOOR_US, ZPulseRange, pulse_for_z
+
 from .support import default_gui_settings_path
 
 

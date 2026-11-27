@@ -7,14 +7,14 @@ from pathlib import Path
 
 from svgpathtools import svg2paths2
 
-from neje_oracle.shared.config import SYMBOL_FIT_RATIO
-from neje_oracle.shared.models import SheetItem, SheetPlacement
-from neje_oracle.shared.origin_markers import (
+from nejedraw_common.config import SYMBOL_FIT_RATIO
+from nejedraw_common.models import SheetItem, SheetPlacement
+from nejedraw_common.origin_markers import (
     DEFAULT_MARKER_DIAMETER_MM,
     marker_center_for_position,
     marker_position_for_origin,
 )
-from neje_oracle.shared.pathops import join_with_budget
+from nejedraw_common.pathops import join_with_budget
 from plotter_core.gcode.svg_metadata import read_normalized_svg_metadata
 
 DEFAULT_IMPORTED_SVG_SIMPLIFY_MM = 0.05

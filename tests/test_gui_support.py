@@ -20,10 +20,10 @@ from neje_oracle.blocks.gui.support import (
     read_upload_content_bytes,
     read_upload_event_payload,
 )
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.gui_settings import GUI_DEFAULTS, GuiSettings, sync_z_from_pulses
-from neje_oracle.shared.models import RuntimeStatus, SystemMode
-from neje_oracle.shared.symbols import load_symbol_scales, save_symbol_scales
+from nejedraw_common.config import PlotterSettings
+from nejedraw_common.gui_settings import GUI_DEFAULTS, GuiSettings, sync_z_from_pulses
+from nejedraw_common.models import RuntimeStatus, SystemMode
+from nejedraw_common.symbols import load_symbol_scales, save_symbol_scales
 from oracle.firebase.queue_status import read_queue_status
 from oracle.plotter.dry_run import generate_dry_run_sheet
 from plotter_core.gcode.direct_svg import create_direct_svg_print_job_from_gui
@@ -574,7 +574,7 @@ def test_symbol_preview_draws_the_stored_geometry_untouched(tmp_path: Path) -> N
 
 
 def test_effective_randomness_combines_coarse_and_fine() -> None:
-    from neje_oracle.shared.gui_settings import effective_randomness
+    from nejedraw_common.gui_settings import effective_randomness
 
     assert effective_randomness(GuiSettings(randomness=20, randomness_fine=2.5)) == 12.5
     assert effective_randomness(GuiSettings(randomness=98, randomness_fine=10)) == 59
@@ -584,7 +584,7 @@ def test_effective_randomness_combines_coarse_and_fine() -> None:
 def test_random_sliders_reach_the_plotter_config_and_are_neutral_at_defaults() -> None:
     """The sliders persisted for months and fed nothing. Now they scale the layout jitter --
     and an operator who never touches them gets exactly the shipped geometry (scale 1.0)."""
-    from neje_oracle.shared.gui_settings import gui_settings_to_plotter_config
+    from nejedraw_common.gui_settings import gui_settings_to_plotter_config
 
     assert gui_settings_to_plotter_config(GuiSettings()).layout_jitter_scale == 1.0
     louder = gui_settings_to_plotter_config(GuiSettings(randomness=70.0))
@@ -856,7 +856,7 @@ def test_compute_effective_sample_step_clamps_to_max():
 
 def test_gui_optimisation_settings_persist_and_load(tmp_path: Path):
     from neje_oracle.blocks.gui.settings_io import load_gui_settings, save_gui_settings
-    from neje_oracle.shared.gui_settings import GuiSettings
+    from nejedraw_common.gui_settings import GuiSettings
 
     settings_path = tmp_path / "gui_settings.json"
     settings = GuiSettings(
@@ -901,8 +901,8 @@ def test_gui_optimisation_settings_preserve_zero_xy_acceleration(tmp_path: Path)
 
 
 def test_gui_settings_to_plotter_config_carries_optimisation(tmp_path: Path):
-    from neje_oracle.shared.gui_settings import GuiSettings, gui_settings_to_plotter_config
-    from neje_oracle.shared.models import PlotterRuntimeConfig
+    from nejedraw_common.gui_settings import GuiSettings, gui_settings_to_plotter_config
+    from nejedraw_common.models import PlotterRuntimeConfig
 
     settings = GuiSettings(
         cell_diameter_mm=160.0,
@@ -936,7 +936,7 @@ def test_gui_settings_to_plotter_config_carries_optimisation(tmp_path: Path):
 
 
 def test_dry_run_manifest_includes_optimisation_settings(tmp_path: Path):
-    from neje_oracle.shared.gui_settings import GuiSettings
+    from nejedraw_common.gui_settings import GuiSettings
     from oracle.plotter.dry_run import generate_dry_run_sheet
 
     symbol_root = tmp_path / "symbols"
@@ -997,7 +997,7 @@ def test_batch_generation_controls_are_not_operator_facing(monkeypatch: pytest.M
     from neje_oracle.blocks.gui import screens
     from neje_oracle.blocks.gui.context import GuiContext
     from neje_oracle.blocks.gui.workspaces import work
-    from neje_oracle.shared.gui_settings import GuiSettings
+    from nejedraw_common.gui_settings import GuiSettings
 
     monkeypatch.setattr("neje_oracle.blocks.gui.context.load_gui_settings", lambda *a, **k: GuiSettings())
     ctx = GuiContext()

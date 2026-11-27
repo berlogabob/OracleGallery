@@ -33,7 +33,7 @@ def _env_choice(name: str, default: str, choices: set[str]) -> str:
 
 
 def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[3]
+    return Path(__file__).resolve().parents[2]  # src/nejedraw_common/config.py -> repo
 
 
 def _load_dotenv_file() -> None:

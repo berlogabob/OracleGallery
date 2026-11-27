@@ -9,10 +9,10 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from neje_oracle.shared.config import OracleSupervisorSettings, PlotterSettings
-from neje_oracle.shared.gui_settings import GuiSettings
-from neje_oracle.shared.logging import append_log
-from neje_oracle.shared.models import (
+from nejedraw_common.config import OracleSupervisorSettings, PlotterSettings
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.logging import append_log
+from nejedraw_common.models import (
     ComponentState,
     ComponentStatus,
     FluidNCCommandResult,
@@ -26,7 +26,7 @@ from neje_oracle.shared.models import (
     SystemCheckLevel,
     SystemCheckResult,
 )
-from neje_oracle.shared.store import OracleRuntimeStore, PlotterStore
+from nejedraw_common.store import OracleRuntimeStore, PlotterStore
 from plotter_core.fluidnc.transport import (
     FluidNCTransport,
     PrintStopRequested,
@@ -601,6 +601,34 @@ class MachineService:
             level="warning",
             settings=self.settings,
         )
+        position = probe.controller.machine_position
+        if position is not None and all(abs(axis) < 1e-6 for axis in position):
+            self._save_reset_evidence()
+
+    def _save_reset_evidence(self) -> Path | None:
+        """Alarm at MPos 0,0,0 is a fresh boot: keep what the board says about it.
+
+        The board reset four times on 2026-11-27 and its startup log is overwritten by the
+        next boot, so the evidence is gone unless someone reads it at once. $SS is the
+        startup log (it names a panic and a skipped config), [ESP420] the chip, free heap
+        and WiFi signal. Saved over the same WiFi link, no USB needed.
+        """
+        sections = []
+        transport = self.transport_factory(self.plotter_settings)
+        for command in ("$SS", "[ESP420]"):
+            result = transport.send_command(command, wait_for_ok=True)
+            sections.append(f"## {command}\n" + "\n".join(result.response_lines or [result.message]))
+        folder = self.plotter_settings.spool_root.parent / "logs" / "fluidnc_resets"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"reset_{datetime.now(tz=UTC).strftime('%Y%m%dT%H%M%SZ')}.txt"
+            path.write_text("\n\n".join(sections) + "\n", encoding="utf-8")
+        except OSError:
+            return None
+        append_log(
+            "plotter", f"Board reset detected; startup log saved to {path}", level="warning", settings=self.settings
+        )
+        return path
 
     def check_fluidnc(self, probe: FluidNCProbeResult | None = None) -> ComponentState:
         probe = probe or self.probe_fluidnc()

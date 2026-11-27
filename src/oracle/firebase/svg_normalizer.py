@@ -4,7 +4,7 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from neje_oracle.shared.config import FirebaseSettings, _repo_root
+from nejedraw_common.config import FirebaseSettings, _repo_root
 from oracle.firebase.repository import FirebaseRemoteRepository, _file_hash
 from oracle.symbols.svg_normalizer import is_normalized_svg, normalize_svg_file, scale_for_mark_name
 

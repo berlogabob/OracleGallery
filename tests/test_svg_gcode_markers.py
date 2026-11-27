@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from neje_oracle.shared.models import SheetItem, SheetPlacement
+from nejedraw_common.models import SheetItem, SheetPlacement
 from plotter_core.gcode.svg_gcode import generate_sheet_gcode
 
 

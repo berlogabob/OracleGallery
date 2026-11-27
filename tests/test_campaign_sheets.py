@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from neje_oracle.blocks.gui.workspaces.generative import sketch_canvas_mm
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.gui_settings import GuiSettings
 from plotter_core.gcode.svg_gcode import svg_to_polylines_mm
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

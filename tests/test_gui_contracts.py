@@ -15,7 +15,7 @@ from nicegui import ui
 
 from neje_oracle.blocks.gui import screens
 from neje_oracle.blocks.gui.context import GuiContext
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.gui_settings import GuiSettings
 
 
 def test_ctx_contracts_survive_a_full_page_build(monkeypatch: pytest.MonkeyPatch) -> None:

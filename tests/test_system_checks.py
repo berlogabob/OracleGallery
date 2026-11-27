@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 from neje_oracle.app.system_checks import SystemCheckService
-from neje_oracle.shared.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings
-from neje_oracle.shared.gui_settings import GuiSettings
-from neje_oracle.shared.models import SystemCheckLevel, SystemMode
+from nejedraw_common.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import SystemCheckLevel, SystemMode
 
 
 def _plotter_settings(tmp_path: Path) -> PlotterSettings:

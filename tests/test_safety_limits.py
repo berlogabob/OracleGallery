@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.gui_settings import GuiSettings
+from nejedraw_common.config import PlotterSettings
+from nejedraw_common.gui_settings import GuiSettings
 from plotter_core.gcode.direct_svg import create_direct_svg_print_job_from_gui
 from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode
 

@@ -19,7 +19,8 @@ from typing import Any
 
 from nicegui import ui
 
-from ....shared.gui_settings import WORK_ZERO_ANCHORS
+from nejedraw_common.gui_settings import WORK_ZERO_ANCHORS
+
 from ..context import GuiContext
 from ..ui import (
     button_pad,

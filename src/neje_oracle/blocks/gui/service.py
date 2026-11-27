@@ -6,9 +6,9 @@ from pathlib import Path
 
 from nicegui import ui
 
+from nejedraw_common.models import SystemMode
 from plotter_core.fluidnc.transport import claim_board
 
-from ...shared.models import SystemMode
 from . import screens, tokens
 from .context import GuiContext
 from .styles import page_style
