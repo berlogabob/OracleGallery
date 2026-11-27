@@ -110,6 +110,23 @@ def _instrumented(name: str) -> Callable[[Callable[..., Any]], Callable[..., Any
     return decorate
 
 
+_SHARED_SUPERVISORS: dict[object, SupervisorService] = {}
+
+
+def shared_supervisor() -> SupervisorService:
+    """One supervisor per process, not per browser tab.
+
+    Each tab used to build its own, so a print, a plotter daemon or a discovered FluidNC
+    endpoint lived only in the tab that made it: STOP in another tab did nothing, and a
+    second tab could start a second daemon on the board's one connection. Keyed by the
+    class so a test that swaps SupervisorService still gets its own.
+    """
+    factory = SupervisorService
+    if factory not in _SHARED_SUPERVISORS:
+        _SHARED_SUPERVISORS[factory] = factory()
+    return _SHARED_SUPERVISORS[factory]
+
+
 class GuiContext:
     """Owns shared GUI state and every page-level handler."""
 
@@ -130,7 +147,7 @@ class GuiContext:
         return result
 
     def __init__(self) -> None:
-        self.supervisor = SupervisorService()
+        self.supervisor = shared_supervisor()
         self.settings = load_gui_settings()
         self.scales = load_symbol_scales()
         self.symbols = list_base_symbols()

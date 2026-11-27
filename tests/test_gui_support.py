@@ -1094,3 +1094,15 @@ def test_format_progress_is_empty_when_not_printing() -> None:
 
     idle = {"status": "idle", "gcode_progress_percent": 100.0, "print_started_at": "", "eta_seconds": 10}
     assert format_progress(idle, datetime.now(tz=UTC)) == ""
+
+
+def test_every_tab_gets_the_same_supervisor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A print, its stop flag and the plotter daemon must be visible from every browser tab."""
+    from neje_oracle.blocks.gui import context  # noqa: PLC0415
+
+    class Fake:
+        pass
+
+    monkeypatch.setattr(context, "SupervisorService", Fake)
+    assert context.shared_supervisor() is context.shared_supervisor()
+    assert isinstance(context.shared_supervisor(), Fake)
