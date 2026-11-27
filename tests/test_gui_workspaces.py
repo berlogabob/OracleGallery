@@ -1183,3 +1183,32 @@ def test_stop_mid_single_trace_still_comes_home(monkeypatch: pytest.MonkeyPatch)
     asyncio.run(ctx._trace_frame(_FRAME_SVG))
     assert len(laps) == 1
     assert ctx.frame_homes == [1]  # type: ignore[attr-defined]
+
+
+def test_image_size_fields_keep_the_pictures_proportions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """W x H used to be a box the picture silently fit inside: 200 x 200 drew 133 x 200 for a
+    portrait photo and the operator could not see why. Now the fields read the real size."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (40, 60), color=(120, 120, 120)).save(buffer, format="PNG")  # 2:3 portrait
+    ctx = _new_ctx(monkeypatch)
+    ctx.settings.image_mode = "halftone"
+    ctx.settings.image_width_mm = 40.0
+    ctx.settings.image_height_mm = 40.0
+    ctx.settings.image_cell_mm = 5.0
+
+    previous = dict(image_workspace.STATE)
+    try:
+        image_workspace.STATE.update({"name": "portrait.png", "bytes": buffer.getvalue()})
+        with ui.column():
+            image_workspace.build_sections(ctx)
+        # 40 x 40 box, 2:3 picture: the fields open at what is drawn
+        assert ctx.fields["image_width_mm"].value == pytest.approx(26.7)
+        assert ctx.fields["image_height_mm"].value == pytest.approx(40.0)
+        ctx.fields["image_width_mm"].set_value(20.0)
+        assert ctx.fields["image_height_mm"].value == pytest.approx(30.0)
+        ctx.fields["image_height_mm"].set_value(60.0)
+        assert ctx.fields["image_width_mm"].value == pytest.approx(40.0)
+        assert (ctx.settings.image_width_mm, ctx.settings.image_height_mm) == pytest.approx((40.0, 60.0))
+    finally:
+        image_workspace.STATE.clear()
+        image_workspace.STATE.update(previous)

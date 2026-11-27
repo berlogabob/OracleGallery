@@ -447,8 +447,33 @@ def build_sections(
     # every knob above it already call refresh_preview(). Keeping the name and handing it a
     # handle once the card exists means none of those call sites has to know the difference.
     card_handle: dict[str, Any] = {}
+    # The real drawing size line under W x H; render_conversion writes it, the controls own it.
+    size_note: dict[str, Any] = {}
+
+    def picture_aspect() -> float | None:
+        if not STATE["bytes"]:
+            return None
+        try:
+            return image_aspect(prepared_bytes())
+        except (OSError, ValueError):
+            return None
+
+    def show_real_size(art_w: float, art_h: float) -> None:
+        """Snap W x H to what is drawn (a new picture or crop changes its shape) and say so."""
+        for key, real in (("width_mm", round(art_w, 1)), ("height_mm", round(art_h, 1))):
+            if abs(real - float(STATE[key])) > 0.15:
+                STATE[key] = real
+                setattr(ctx.settings, _PERSISTED_IMAGE_KEYS[key], real)
+                if (control := ctx.fields.get(f"image_{key}")) is not None:
+                    control.set_value(real)
+        if (label := size_note.get("label")) is not None:
+            label.set_text(f"Drawing: {art_w:.0f} x {art_h:.0f} mm -- proportions locked to the picture")
 
     def refresh_preview() -> None:
+        # On the page's thread, before the render thread starts: the fields and the size line
+        # must read what render_conversion's fit_box will draw.
+        if (aspect := picture_aspect()) is not None:
+            show_real_size(*fit_box(aspect, float(STATE["width_mm"]), float(STATE["height_mm"])))
         handle = card_handle.get("handle")
         if handle is not None:
             handle.refresh()
@@ -513,6 +538,23 @@ def build_sections(
                             controls.set_visibility(value == mode)
                 refresh_preview()
 
+            def set_size(key: str, raw: Any) -> None:
+                """Width and height stay in the picture's proportions, like a locked chain link:
+                typing one sets the other, so the fields always read the size that gets drawn."""
+                value = float(raw or 150.0)
+                aspect = picture_aspect()
+                if aspect:
+                    other_key = "height_mm" if key == "width_mm" else "width_mm"
+                    other = round(value / aspect if key == "width_mm" else value * aspect, 1)
+                    # 0.15 mm absorbs the rounding echo when the other field's set_value fires back.
+                    if abs(other - float(STATE[other_key])) > 0.15:
+                        STATE[other_key] = other
+                        setattr(ctx.settings, _PERSISTED_IMAGE_KEYS[other_key], other)
+                        ctx.fields[f"image_{other_key}"].set_value(other)
+                if abs(value - float(STATE[key])) <= 0.05:
+                    return  # an echo of a value already applied: no second render
+                set_field(key, value)
+
             def _quality_text() -> str:
                 step = quality_index(str(STATE["quality"]))
                 return (
@@ -553,7 +595,7 @@ def build_sections(
                         value=STATE["width_mm"],
                         min=5,
                         step=5,
-                        on_change=lambda e: set_field("width_mm", float(e.value or 150.0)),
+                        on_change=lambda e: set_size("width_mm", e.value),
                     )
                     .props("dense outlined")
                     .classes("w-28")
@@ -564,12 +606,13 @@ def build_sections(
                         value=STATE["height_mm"],
                         min=5,
                         step=5,
-                        on_change=lambda e: set_field("height_mm", float(e.value or 150.0)),
+                        on_change=lambda e: set_size("height_mm", e.value),
                     )
                     .props("dense outlined")
                     .classes("w-28")
                 )
 
+            size_note["label"] = helper_text("")
             # Percent boxes rather than a drag rectangle: nothing in the tree is an
             # interactive image widget, and the preview already shows what was cut.
             # Deliberately not registered into ctx.fields -- a crop belongs to one picture.
@@ -810,6 +853,8 @@ def build_sections(
             actions=actions,
         )
         card_handle["handle"] = conversion
+        if (aspect := picture_aspect()) is not None:  # a restored picture opens at its real size
+            show_real_size(*fit_box(aspect, float(STATE["width_mm"]), float(STATE["height_mm"])))
         # render_card owns the "Travel lines" switch, so register the one it built rather than
         # a second switch of our own. Without this the setting could be restored on load but
         # never recorded when the operator changed it.
