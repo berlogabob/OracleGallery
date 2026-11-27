@@ -45,7 +45,8 @@ Each step is one PR, keeps the suite green, and leaves the machine usable.
 4. **[done] Cut the Oracle imports out of the drawing path.** `svg_gcode`/`dry_run` take symbols as an argument instead of importing them. `gui/preview.py` and `gui/context.py` stop calling Firebase directly; the ORACLE screen gets its data through an `oracle` adapter.
 5. **[done] Two entry points.** Keep `neje-gui` (Oracle, all screens). Add `neje-draw` (drawing tool only: CREATE, PRINT, SETUP). They share `plotter_core` and the GUI components.
    Done as: the symbol-SVG metadata reader and the SHX text engine moved into `plotter_core`; the dry-run sheet moved to the Oracle side (`blocks/plotter/dry_run.py`). `GuiContext(oracle=False)` reads no Firebase queue and forces test mode. `neje-draw` (port 8788) shows CREATE and SETUP without the sheet queue, the Firebase switch, the Next action card or the Mac mini/thermal diagnostics. `tests/test_split_boundaries.py` keeps `plotter_core` free of app imports. Run one of `neje-gui`/`neje-draw` at a time: the board-connection owner is per process.
-6. **Move the Oracle packages** under `src/oracle/`. Delete the shims. Update `graphify`, the launchers and RUNBOOK.
+6. **[done] Move the Oracle packages** under `src/oracle/`. Delete the shims. Update `graphify`, the launchers and RUNBOOK.
+   Done as: `src/oracle/{firebase,symbols,macmini,thermal_printer,plotter}`; the old `neje_oracle.blocks.fluidnc|gcode|text` aliases are gone; entry-point names are unchanged, so the launchers need no edit. Left for later: `neje_oracle.shared` (settings, models, stores) is still the common base both apps and `plotter_core` import, and the GUI shell (`blocks/gui`) still imports `oracle` for the PRINT screen even when `neje-draw` leaves it unbuilt.
 
 Steps 1–2 are worth doing even if the split stops there.
 

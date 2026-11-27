@@ -13,12 +13,12 @@ from urllib.parse import quote
 import qrcode
 from qrcode.image.pil import PilImage
 
-from ...shared.config import UploaderSettings, _repo_root, ensure_dir
-from ...shared.logging import append_log
-from ...shared.models import PlotStatus, PublicStatus, SessionRecord
-from ...shared.store import UploaderStore
-from ..firebase.repository import FirebaseRemoteRepository, record_to_json
-from ..symbols.svg_normalizer import normalize_svg_file, scale_for_mark_name
+from neje_oracle.shared.config import UploaderSettings, _repo_root, ensure_dir
+from neje_oracle.shared.logging import append_log
+from neje_oracle.shared.models import PlotStatus, PublicStatus, SessionRecord
+from neje_oracle.shared.store import UploaderStore
+from oracle.firebase.repository import FirebaseRemoteRepository, record_to_json
+from oracle.symbols.svg_normalizer import normalize_svg_file, scale_for_mark_name
 
 
 class SessionUploader:

@@ -4,9 +4,9 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from ...shared.config import FirebaseSettings, _repo_root
-from ..firebase.repository import FirebaseRemoteRepository, _file_hash
-from ..symbols.svg_normalizer import is_normalized_svg, normalize_svg_file, scale_for_mark_name
+from neje_oracle.shared.config import FirebaseSettings, _repo_root
+from oracle.firebase.repository import FirebaseRemoteRepository, _file_hash
+from oracle.symbols.svg_normalizer import is_normalized_svg, normalize_svg_file, scale_for_mark_name
 
 
 def main() -> None:

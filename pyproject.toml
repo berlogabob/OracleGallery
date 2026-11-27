@@ -29,19 +29,19 @@ dev = [
 ]
 
 [project.scripts]
-neje-generate-sessions = "neje_oracle.blocks.symbols.session_generator:main"
+neje-generate-sessions = "oracle.symbols.session_generator:main"
 neje-gui = "neje_oracle.blocks.gui.service:main"
 neje-draw = "neje_oracle.blocks.gui.service:main_draw"
-neje-normalize-firebase-sessions = "neje_oracle.blocks.firebase.svg_normalizer:main"
-neje-uploader-agent = "neje_oracle.blocks.macmini.uploader_agent_service:main"
-neje-thermal-autoprint = "neje_oracle.blocks.thermal_printer.autoprint_service:main"
+neje-normalize-firebase-sessions = "oracle.firebase.svg_normalizer:main"
+neje-uploader-agent = "oracle.macmini.uploader_agent_service:main"
+neje-thermal-autoprint = "oracle.thermal_printer.autoprint_service:main"
 
 [build-system]
 requires = ["hatchling>=1.27.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/neje_oracle", "src/plotter_core"]
+packages = ["src/neje_oracle", "src/plotter_core", "src/oracle"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

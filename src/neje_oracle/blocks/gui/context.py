@@ -22,7 +22,8 @@ from typing import Any, TypeVar
 
 from nicegui import run, ui
 
-from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet
+from oracle.firebase.queue_status import read_queue_status
+from oracle.plotter.dry_run import generate_dry_run_sheet
 from plotter_core.gcode.layout import layout_capacity
 from plotter_core.gcode.pen_cal import (
     Z_ABSOLUTE_FLOOR_MM,
@@ -42,7 +43,6 @@ from ...shared.modes import mode_policy
 from ...shared.origin_markers import ALL_ORIGINS
 from ...shared.symbols import list_base_symbols, load_symbol_scales, save_symbol_scales
 from ...shared.z_positions import ZPositions, pulse_for_z, real_mm_between, z_for_pulse
-from ..firebase.queue_status import read_queue_status
 from .preview import build_preview_svg, build_realtime_preview_svg
 from .settings_io import (
     load_gui_settings,

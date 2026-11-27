@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from oracle.firebase.repository import FirebaseRemoteRepository
+from oracle.plotter.daemon import PlotterDaemon
 from plotter_core.fluidnc.transport import (
     FluidNCTransport,
 )
@@ -24,8 +26,6 @@ from plotter_core.machine import (  # noqa: F401 -- re-exported: tests and scrip
     travel_problem,
 )
 
-from ..blocks.firebase.repository import FirebaseRemoteRepository
-from ..blocks.plotter.daemon import PlotterDaemon
 from ..shared.config import FirebaseSettings, OracleSupervisorSettings, PlotterSettings, UploaderSettings
 from ..shared.gui_settings import GuiSettings
 from ..shared.logging import append_log

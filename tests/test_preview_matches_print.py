@@ -20,9 +20,9 @@ import re
 from pathlib import Path
 
 from neje_oracle.blocks.gui.preview import PREVIEW_PX_PER_MM, build_preview_svg
-from neje_oracle.blocks.symbols.svg_normalizer import MAX_SCALE
 from neje_oracle.shared.gui_settings import GuiSettings, gui_settings_to_plotter_config
 from neje_oracle.shared.models import SheetItem
+from oracle.symbols.svg_normalizer import MAX_SCALE
 from plotter_core.gcode.layout import _build_layout_for_settings
 from plotter_core.gcode.svg_gcode import generate_sheet_gcode, ring_radii_mm
 
@@ -147,7 +147,7 @@ def test_global_scale_reaches_the_plotter_config() -> None:
 
 def test_global_scale_multiplies_the_symbol_scale_the_daemon_writes(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """And the daemon has to actually spend it, not just carry it."""
-    from neje_oracle.blocks.plotter import daemon as plotter_daemon
+    from oracle.plotter import daemon as plotter_daemon
 
     scale_config = tmp_path / "symbol_scales.json"
     scale_config.write_text('{"sym.svg": 2.0}')
@@ -164,8 +164,8 @@ def test_preview_and_plotter_draw_from_the_same_symbol_pool(tmp_path: Path) -> N
 
     So the machine could fill a cell with a symbol the preview had no way to show.
     """
-    from neje_oracle.blocks.plotter.daemon import _list_placeholder_svg_paths
     from neje_oracle.shared.symbols import list_base_symbols, list_fillable_symbols
+    from oracle.plotter.daemon import _list_placeholder_svg_paths
 
     (tmp_path / "flat.svg").write_text(_EMPTY_SVG)
     session = tmp_path / "session_1"

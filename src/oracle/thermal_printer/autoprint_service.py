@@ -19,7 +19,7 @@ from ipaddress import ip_network
 from pathlib import Path
 from typing import Any
 
-from ...shared.config import (
+from neje_oracle.shared.config import (
     FirebaseSettings,
     _env_float,
     _env_int,
@@ -27,7 +27,7 @@ from ...shared.config import (
     _repo_root,
     firebase_enabled,
 )
-from ..firebase.repository import FirebaseRemoteRepository, recorded_datetime
+from oracle.firebase.repository import FirebaseRemoteRepository, recorded_datetime
 
 REPO_ROOT = _repo_root()
 SEND_RECEIPT_SCRIPT = REPO_ROOT / "ESP32-BTN_Printer" / "tools" / "send_receipt.py"

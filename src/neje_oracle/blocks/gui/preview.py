@@ -14,6 +14,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from oracle.symbols.session_generator import build_variant_svg
+from oracle.symbols.svg_normalizer import CANONICAL_BASE_DIAMETER, CANONICAL_CANVAS_SIZE, read_normalized_svg_metadata
 from plotter_core.gcode.layout import _build_layout_for_settings, layout_capacity
 from plotter_core.gcode.svg_gcode import ring_radii_mm, symbol_diameter_for_cell
 
@@ -29,8 +31,6 @@ from ...shared.origin_markers import (
     normalize_origin,
 )
 from ...shared.symbols import list_fillable_symbols, load_symbol_scales
-from ..symbols.session_generator import build_variant_svg
-from ..symbols.svg_normalizer import CANONICAL_BASE_DIAMETER, CANONICAL_CANVAS_SIZE, read_normalized_svg_metadata
 from . import tokens
 
 PREVIEW_PX_PER_MM = 2.0
