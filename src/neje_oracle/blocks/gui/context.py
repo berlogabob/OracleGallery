@@ -541,7 +541,9 @@ class GuiContext:
     async def _trace_frame(self, svg_bytes: bytes) -> bool:
         """Fly the hull of what PRINT would draw, pen up, then home. Nothing is drawn."""
         try:
-            gcode = frame_gcode(self.settings, self.supervisor.plotter_settings, svg_bytes)
+            gcode = frame_gcode(
+                self.settings, self.supervisor.plotter_settings, svg_bytes, return_home=not self.frame_loop
+            )
         except ValueError as exc:  # same refusals as the print path: empty or off the sheet
             ui.notify(str(exc), color="warning")
             return False
@@ -565,6 +567,16 @@ class GuiContext:
                 ok = state.status == ComponentStatus.STOPPED
                 if not ok or not self.frame_loop or self._frame_stop:
                     break
+            if not first and self.frame_loop:  # laps end on the hull; come home once, at the end
+                home = path.with_name("frame_home.gcode")
+                home.write_text("G90\nG0 X0 Y0\n", encoding="utf-8")
+                await self._blocking(
+                    self.supervisor.print_gcode_file,
+                    home,
+                    label="frame home",
+                    gui_settings=self.settings,
+                    preflight=False,
+                )
         finally:
             self._frame_task = None
         ui.notify(state.message if ok else (state.last_error or state.message), color="positive" if ok else "warning")

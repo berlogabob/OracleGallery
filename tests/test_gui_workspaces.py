@@ -1120,9 +1120,15 @@ def _fake_laps(monkeypatch: pytest.MonkeyPatch, ctx: GuiContext, on_lap: Any) ->
     from neje_oracle.shared.models import ComponentState, ComponentStatus  # noqa: PLC0415
 
     laps: list[int] = []
+    homes: list[int] = []
+    ctx.frame_homes = homes  # type: ignore[attr-defined]
 
-    def lap(*_a: Any, preflight: bool = True, **_k: Any) -> ComponentState:
+    def lap(path: Any, *_a: Any, preflight: bool = True, **_k: Any) -> ComponentState:
+        if path.name == "frame_home.gcode":
+            homes.append(1)
+            return ComponentState(component="print", status=ComponentStatus.STOPPED, message="home")
         assert preflight == (not laps), "only the first lap runs the print preflight"
+        assert ("G0 X0 Y0" in path.read_text()) != ctx.frame_loop, "a looping lap must not go home"
         laps.append(1)
         on_lap(len(laps))
         return ComponentState(component="print", status=ComponentStatus.STOPPED, message="lap")
@@ -1150,6 +1156,7 @@ def test_a_looping_frame_circles_until_stop_is_pressed(monkeypatch: pytest.Monke
     laps = _fake_laps(monkeypatch, ctx, stop_on_third)
     assert asyncio.run(ctx._trace_frame(_FRAME_SVG)) is True
     assert len(laps) == 3
+    assert ctx.frame_homes == [1], "home once, after the last lap"  # type: ignore[attr-defined]
     assert ctx._frame_task is None
 
 
@@ -1160,3 +1167,4 @@ def test_without_loop_the_frame_flies_once(monkeypatch: pytest.MonkeyPatch) -> N
     laps = _fake_laps(monkeypatch, ctx, lambda n: None)
     asyncio.run(ctx._trace_frame(_FRAME_SVG))
     assert len(laps) == 1
+    assert ctx.frame_homes == []  # type: ignore[attr-defined]  # the single trace homes by itself

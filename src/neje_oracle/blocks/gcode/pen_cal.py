@@ -530,7 +530,9 @@ def outline_gcode(
     return "\n".join(lines) + "\n"
 
 
-def frame_gcode(settings: GuiSettings, plotter: PlotterSettings | None, svg_bytes: bytes) -> str:
+def frame_gcode(
+    settings: GuiSettings, plotter: PlotterSettings | None, svg_bytes: bytes, *, return_home: bool = True
+) -> str:
     """Fly the convex hull of what the print would draw, pen UP, then come home.
 
     Hull points come from the print's own G-code (direct_svg.build_svg_gcode), so origin,
@@ -559,7 +561,8 @@ def frame_gcode(settings: GuiSettings, plotter: PlotterSettings | None, svg_byte
     pen_up = _pen_up_command(plotter.pen_up_command, use_z_servo=plotter.use_z_servo, z_up_mm=settings.z_up_mm)
     lines = ["; Neje Oracle frame trace -- pen stays up, nothing is drawn", "G21", "G90", pen_up]
     lines.extend(_rapid_path([*hull, hull[0]]) if hull else [])
-    lines.append("G0 X0 Y0")
+    if return_home:  # a looping trace homes once, after its last lap
+        lines.append("G0 X0 Y0")
     return "\n".join(lines) + "\n"
 
 
