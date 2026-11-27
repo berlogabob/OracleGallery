@@ -552,10 +552,16 @@ class GuiContext:
         self._frame_stop = False
         self._frame_task = asyncio.current_task()
         try:
+            first = True
             while True:
                 state = await self._blocking(
-                    self.supervisor.print_gcode_file, path, label="frame trace", gui_settings=self.settings
+                    self.supervisor.print_gcode_file,
+                    path,
+                    label="frame trace",
+                    gui_settings=self.settings,
+                    preflight=first,
                 )
+                first = False
                 ok = state.status == ComponentStatus.STOPPED
                 if not ok or not self.frame_loop or self._frame_stop:
                     break
