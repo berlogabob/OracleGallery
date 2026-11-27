@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ...shared.config import PlotterSettings, ensure_dir
-from ...shared.gui_settings import GuiSettings, gui_settings_to_plotter_config
+from ...shared.gui_settings import WORK_ZERO_ANCHORS, GuiSettings, gui_settings_to_plotter_config
 from .sampling import compute_effective_sample_step
 from .svg_gcode import generate_absolute_svg_gcode, svg_to_polylines_mm
 
@@ -52,6 +52,17 @@ def build_svg_polylines(settings: GuiSettings, svg_bytes: bytes) -> list[list[tu
         path.unlink(missing_ok=True)
 
 
+def anchor_offset(settings: GuiSettings, polylines: list[list[tuple[float, float]]]) -> tuple[float, float]:
+    """The point of the strokes' bounds that work zero stands for (settings.work_zero_anchor)."""
+    points = [point for polyline in polylines for point in polyline]
+    if not points:  # nothing drawable: the print path raises its own clearer error
+        return 0.0, 0.0
+    x0, y0 = min(x for x, _ in points), min(y for _, y in points)
+    x1, y1 = max(x for x, _ in points), max(y for _, y in points)
+    fx, fy = WORK_ZERO_ANCHORS.get(settings.work_zero_anchor, (0.0, 0.0))
+    return x0 + fx * (x1 - x0), y0 + fy * (y1 - y0)
+
+
 def build_svg_gcode(
     svg_path: Path,
     settings: GuiSettings,
@@ -67,6 +78,20 @@ def build_svg_gcode(
     """
     config = gui_settings_to_plotter_config(settings)
     effective_step = effective_sample_step(settings)
+    polylines = svg_to_polylines_mm(svg_path, effective_step)
+    anchor_x, anchor_y = anchor_offset(settings, polylines)
+    top_left = WORK_ZERO_ANCHORS.get(settings.work_zero_anchor, (0.0, 0.0)) == (0.0, 0.0)
+    points = [point for polyline in polylines for point in polyline]
+    if not top_left and points:
+        # Coordinates are relative to the pen here and may be negative, so only the size can be checked;
+        # the board's soft limits guard travel.
+        width = max(x for x, _ in points) - min(x for x, _ in points)
+        height = max(y for _, y in points) - min(y for _, y in points)
+        if width > config.sheet_width_mm or height > config.sheet_height_mm:
+            raise ValueError(
+                f"Drawing is {width:.1f}x{height:.1f}mm, larger than the configured sheet "
+                f"{config.sheet_width_mm:.1f}x{config.sheet_height_mm:.1f}mm"
+            )
     gcode = generate_absolute_svg_gcode(
         svg_path,
         sample_step_mm=effective_step,
@@ -82,14 +107,14 @@ def build_svg_gcode(
         z_up_mm=config.z_up_mm,
         z_feed_mm_min=config.z_feed_mm_min,
         pen_down_dwell_ms=config.pen_down_dwell_ms,
-        origin_x_mm=settings.direct_svg_origin_x_mm,
-        origin_y_mm=settings.direct_svg_origin_y_mm,
-        keep_non_negative=True,
+        origin_x_mm=settings.direct_svg_origin_x_mm - anchor_x,
+        origin_y_mm=settings.direct_svg_origin_y_mm - anchor_y,
+        keep_non_negative=top_left,
         # Bound against the operator's configured sheet, not the PlotterSettings default.
         # These used to read resolved_plotter_settings, so a 200x200 sheet was validated
         # against 250x440 and oversized art was accepted.
-        max_x_mm=config.sheet_width_mm,
-        max_y_mm=config.sheet_height_mm,
+        max_x_mm=config.sheet_width_mm if top_left else None,
+        max_y_mm=config.sheet_height_mm if top_left else None,
     )
     return gcode, effective_step
 

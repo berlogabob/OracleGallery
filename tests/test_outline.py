@@ -116,10 +116,10 @@ def test_the_frame_is_the_hull_of_the_print_and_the_pen_stays_up() -> None:
 
 
 def _drawn_points(settings: GuiSettings, svg: bytes) -> list[tuple[float, float]]:
-    from neje_oracle.blocks.gcode.direct_svg import build_svg_gcode  # noqa: PLC0415
-
     import tempfile  # noqa: PLC0415
     from pathlib import Path  # noqa: PLC0415
+
+    from neje_oracle.blocks.gcode.direct_svg import build_svg_gcode  # noqa: PLC0415
 
     with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as handle:
         handle.write(svg)

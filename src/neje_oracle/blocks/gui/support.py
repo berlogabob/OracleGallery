@@ -6,11 +6,13 @@ import json
 import os
 import tempfile
 from collections.abc import Mapping
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol, cast
 
 from ...shared.config import OracleSupervisorSettings, PlotterSettings, _repo_root
 from ...shared.gui_settings import GUI_DEFAULTS, GuiSettings, NumericGuiDefaultKey
+from ...shared.models import RuntimeStatus
 from ...shared.store import OracleRuntimeStore, PlotterStore
 from ..gcode.direct_svg import build_svg_gcode
 from ..gcode.estimate import estimate, limits_for
@@ -207,3 +209,33 @@ def _manifest_item_counts(manifest_path: Path | None) -> dict[str, int]:
     user = sum(1 for item in items if item.get("source_kind") == "user")
     idle = len(items) - user
     return {"user": user, "idle": idle, "total": len(items)}
+
+
+def format_progress(status: Mapping[str, Any], now: datetime) -> str:
+    """The CREATE strip's live progress line: percent, elapsed, and a done-time estimate.
+
+    Only meaningful while the machine is actually drawing, so anything other than
+    RuntimeStatus.PRINTING's wire value collapses to "" and the card hides itself.
+    Elapsed is whole minutes floored, shown as "1h12m" once an hour has passed and
+    "7m" before that; the ETA, when present, is the G-code's simulated time left.
+    """
+    if status.get("status") != RuntimeStatus.PRINTING.value:
+        return ""
+    percent = round(float(status.get("gcode_progress_percent") or 0))
+    text = f"{percent}%"
+    started_at = status.get("print_started_at")
+    if started_at:
+        elapsed = now - datetime.fromisoformat(started_at)
+        total_minutes = int(elapsed.total_seconds() // 60)
+        if total_minutes >= 60:
+            hours, minutes = divmod(total_minutes, 60)
+            elapsed_text = f"{hours}h{minutes}m"
+        else:
+            elapsed_text = f"{total_minutes}m"
+        text += f" · {elapsed_text} elapsed"
+    eta_seconds = status.get("eta_seconds")
+    if eta_seconds is not None:
+        minutes = max(0, round(float(eta_seconds) / 60.0))
+        done = (now + timedelta(seconds=float(eta_seconds))).astimezone().strftime("%H:%M")
+        text += f" · ~{minutes} min left · done ~{done}"
+    return text

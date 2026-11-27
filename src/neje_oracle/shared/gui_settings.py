@@ -67,6 +67,7 @@ class GuiDefaults(TypedDict):
     pen_down_dwell_ms: float
     direct_svg_origin_x_mm: float
     direct_svg_origin_y_mm: float
+    work_zero_anchor: str
     # image.py kept these in-module as "per-image choices, not machine calibration ...
     # promote them if operators ask for sticky values" — the operator has now asked. Only the
     # tune-once knobs move here; the per-picture ones (file bytes, crop, names) stay transient.
@@ -155,6 +156,19 @@ type NumericGuiDefaultKey = Literal[
 ]
 
 
+# Work-zero anchor: which point of the drawing's stroke bounds the pen marks, as (fx, fy) of w/h.
+WORK_ZERO_ANCHORS: dict[str, tuple[float, float]] = {
+    "top_left": (0.0, 0.0),
+    "top_center": (0.5, 0.0),
+    "top_right": (1.0, 0.0),
+    "middle_left": (0.0, 0.5),
+    "middle_center": (0.5, 0.5),
+    "middle_right": (1.0, 0.5),
+    "bottom_left": (0.0, 1.0),
+    "bottom_center": (0.5, 1.0),
+    "bottom_right": (1.0, 1.0),
+}
+
 GUI_DEFAULTS: GuiDefaults = {
     "system_mode": SystemMode.EXHIBITION.value,
     "sheet_width_mm": 250.0,
@@ -221,6 +235,7 @@ GUI_DEFAULTS: GuiDefaults = {
     "pen_down_dwell_ms": 0.0,
     "direct_svg_origin_x_mm": 25.0,
     "direct_svg_origin_y_mm": 25.0,
+    "work_zero_anchor": "top_left",
     # Mirrors of image.py's STATE / SHEET_STATE / MOTIF_STATE defaults, promoted per the note
     # there that they should move here once operators asked for sticky values.
     "image_mode": "trace",
@@ -324,6 +339,7 @@ class GuiSettings:
     pen_profile: str = ""
     direct_svg_origin_x_mm: float = GUI_DEFAULTS["direct_svg_origin_x_mm"]
     direct_svg_origin_y_mm: float = GUI_DEFAULTS["direct_svg_origin_y_mm"]
+    work_zero_anchor: str = GUI_DEFAULTS["work_zero_anchor"]
     user_count: int = 1
     live_interval_seconds: float = 12.0
     idle_count: int = 8
