@@ -3,9 +3,9 @@ from random import Random
 
 import pytest
 
-from neje_oracle.blocks.symbols.session_generator import build_variant_svg
-from neje_oracle.blocks.symbols.svg_normalizer import normalize_svg_file, read_normalized_svg_metadata
 from neje_oracle.shared.models import SheetItem, SheetPlacement
+from oracle.symbols.session_generator import build_variant_svg
+from oracle.symbols.svg_normalizer import normalize_svg_file, read_normalized_svg_metadata
 from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode, generate_sheet_gcode
 
 

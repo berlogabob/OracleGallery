@@ -8,9 +8,9 @@ from urllib.parse import quote
 import firebase_admin
 from firebase_admin import credentials, firestore, storage
 
-from ...shared.config import FirebaseSettings
-from ...shared.models import PlotJobLease, PlotStatus, PublicationResult, PublicStatus, SessionRecord
-from ...shared.origin_markers import classify_session_origin, normalize_origin, normalize_tags, origin_allowed
+from neje_oracle.shared.config import FirebaseSettings
+from neje_oracle.shared.models import PlotJobLease, PlotStatus, PublicationResult, PublicStatus, SessionRecord
+from neje_oracle.shared.origin_markers import classify_session_origin, normalize_origin, normalize_tags, origin_allowed
 
 
 class FirebaseRemoteRepository:

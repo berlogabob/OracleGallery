@@ -154,7 +154,7 @@ class _FakeTransport:
 
 
 def _daemon_with(transport: _FakeTransport) -> Any:
-    from neje_oracle.blocks.plotter.daemon import PlotterDaemon
+    from oracle.plotter.daemon import PlotterDaemon
 
     daemon = PlotterDaemon.__new__(PlotterDaemon)  # no DB/spool setup needed for this helper
     daemon.transport = transport

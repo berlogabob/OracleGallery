@@ -9,7 +9,6 @@ from types import SimpleNamespace
 import pytest
 from nicegui.elements.upload_files import SmallFileUpload
 
-from neje_oracle.blocks.firebase.queue_status import read_queue_status
 from neje_oracle.blocks.gui.preview import PREVIEW_PX_PER_MM, build_preview_svg, build_realtime_preview_svg
 from neje_oracle.blocks.gui.settings_io import (
     load_gui_settings,
@@ -21,11 +20,12 @@ from neje_oracle.blocks.gui.support import (
     read_upload_content_bytes,
     read_upload_event_payload,
 )
-from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet
 from neje_oracle.shared.config import PlotterSettings
 from neje_oracle.shared.gui_settings import GUI_DEFAULTS, GuiSettings, sync_z_from_pulses
 from neje_oracle.shared.models import RuntimeStatus, SystemMode
 from neje_oracle.shared.symbols import load_symbol_scales, save_symbol_scales
+from oracle.firebase.queue_status import read_queue_status
+from oracle.plotter.dry_run import generate_dry_run_sheet
 from plotter_core.gcode.direct_svg import create_direct_svg_print_job_from_gui
 from plotter_core.gcode.layout import layout_capacity
 
@@ -773,7 +773,7 @@ def test_read_queue_status_fetches_on_cold_cache(monkeypatch: pytest.MonkeyPatch
     payload = {"online": True, "total": 3}
     remote = SimpleNamespace(get_plot_job_counts=lambda *, run_started_at: payload)
     store = SimpleNamespace(load_run_started_at=lambda: None)
-    from neje_oracle.blocks.firebase import queue_status
+    from oracle.firebase import queue_status
 
     monkeypatch.setattr(queue_status, "_QUEUE_STATUS_CACHE", None)
     monkeypatch.setattr(queue_status, "firebase_enabled", lambda: True)
@@ -936,8 +936,8 @@ def test_gui_settings_to_plotter_config_carries_optimisation(tmp_path: Path):
 
 
 def test_dry_run_manifest_includes_optimisation_settings(tmp_path: Path):
-    from neje_oracle.blocks.plotter.dry_run import generate_dry_run_sheet
     from neje_oracle.shared.gui_settings import GuiSettings
+    from oracle.plotter.dry_run import generate_dry_run_sheet
 
     symbol_root = tmp_path / "symbols"
     symbol_root.mkdir()

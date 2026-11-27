@@ -9,6 +9,38 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from neje_oracle.shared.config import SYMBOL_FIT_RATIO, PlotterSettings, ensure_dir
+from neje_oracle.shared.models import (
+    ComponentStatus,
+    PlotJobLease,
+    PlotStatus,
+    PlotterControlState,
+    PlotterRuntimeConfig,
+    PlotterRuntimeState,
+    RuntimeStatus,
+    SheetItem,
+    SheetPlacement,
+)
+from neje_oracle.shared.origin_markers import (
+    ALL_ORIGINS,
+    DEFAULT_MARKER_DIAMETER_MM,
+    ORIGIN_FILLER_MACBOOK,
+    marker_position_for_origin,
+    normalize_tags,
+)
+from neje_oracle.shared.store import OracleRuntimeStore, PlotterStore
+from neje_oracle.shared.symbols import default_scale_config_path, default_symbol_root, list_fillable_symbols
+from oracle.firebase.repository import FirebaseRemoteRepository
+from oracle.symbols.svg_normalizer import (
+    DEFAULT_SIMPLIFY_TOLERANCE_MM,
+    DEFAULT_SINGLE_STROKE_SYMBOLS,
+    MARK_NAMES,
+    MAX_SCALE,
+    MIN_SCALE,
+    normalize_svg_file,
+    read_normalized_svg_metadata,
+    scale_for_mark_name,
+)
 from plotter_core.fluidnc.transport import FluidNCTransport, PrintStopRequested
 from plotter_core.gcode.estimate import (  # noqa: F401 -- re-exported for the Oracle daemon's callers
     gcode_stream_eta_seconds,
@@ -20,39 +52,6 @@ from plotter_core.gcode.estimate import (  # noqa: F401 -- re-exported for the O
 from plotter_core.gcode.layout import build_sheet_layout, calculate_layout_capacity, group_layout_rows
 from plotter_core.gcode.sampling import compute_effective_sample_step
 from plotter_core.gcode.svg_gcode import generate_sheet_gcode
-
-from ...shared.config import SYMBOL_FIT_RATIO, PlotterSettings, ensure_dir
-from ...shared.models import (
-    ComponentStatus,
-    PlotJobLease,
-    PlotStatus,
-    PlotterControlState,
-    PlotterRuntimeConfig,
-    PlotterRuntimeState,
-    RuntimeStatus,
-    SheetItem,
-    SheetPlacement,
-)
-from ...shared.origin_markers import (
-    ALL_ORIGINS,
-    DEFAULT_MARKER_DIAMETER_MM,
-    ORIGIN_FILLER_MACBOOK,
-    marker_position_for_origin,
-    normalize_tags,
-)
-from ...shared.store import OracleRuntimeStore, PlotterStore
-from ...shared.symbols import default_scale_config_path, default_symbol_root, list_fillable_symbols
-from ..firebase.repository import FirebaseRemoteRepository
-from ..symbols.svg_normalizer import (
-    DEFAULT_SIMPLIFY_TOLERANCE_MM,
-    DEFAULT_SINGLE_STROKE_SYMBOLS,
-    MARK_NAMES,
-    MAX_SCALE,
-    MIN_SCALE,
-    normalize_svg_file,
-    read_normalized_svg_metadata,
-    scale_for_mark_name,
-)
 
 # A sheet takes minutes, so anything claimed for an hour without finishing is a casualty
 # of an interrupted run rather than work in progress.

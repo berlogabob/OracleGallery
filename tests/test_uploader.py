@@ -4,11 +4,11 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from neje_oracle.blocks.firebase.repository import FirebaseRemoteRepository
-from neje_oracle.blocks.macmini.session_uploader import SessionUploader
 from neje_oracle.shared.config import FirebaseSettings, UploaderSettings
 from neje_oracle.shared.models import PlotStatus, PublicationResult, PublicStatus, SessionRecord
 from neje_oracle.shared.store import UploaderStore
+from oracle.firebase.repository import FirebaseRemoteRepository
+from oracle.macmini.session_uploader import SessionUploader
 
 
 class FakeRemoteRepository:

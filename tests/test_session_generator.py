@@ -5,16 +5,16 @@ import re
 from pathlib import Path
 from random import Random
 
-from neje_oracle.blocks.macmini.session_uploader import SessionUploader
-from neje_oracle.blocks.symbols.session_generator import (
+from neje_oracle.shared.config import UploaderSettings
+from neje_oracle.shared.models import PublicationResult, PublicStatus, SheetItem, SheetPlacement
+from neje_oracle.shared.store import UploaderStore
+from oracle.macmini.session_uploader import SessionUploader
+from oracle.symbols.session_generator import (
     build_variant_svg,
     generate_filler_session_packages,
     generate_idle_symbols,
     generate_user_sessions,
 )
-from neje_oracle.shared.config import UploaderSettings
-from neje_oracle.shared.models import PublicationResult, PublicStatus, SheetItem, SheetPlacement
-from neje_oracle.shared.store import UploaderStore
 from plotter_core.gcode.svg_gcode import generate_sheet_gcode
 
 SIMPLE_SYMBOL = (

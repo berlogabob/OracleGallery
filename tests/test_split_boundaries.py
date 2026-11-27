@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-CORE = Path(__file__).resolve().parents[1] / "src" / "plotter_core"
+SRC = Path(__file__).resolve().parents[1] / "src"
+CORE = SRC / "plotter_core"
 
 
 def _imports(path: Path) -> list[str]:
@@ -26,7 +27,19 @@ def test_plotter_core_imports_nothing_from_the_apps() -> None:
         f"{path.relative_to(CORE)}: {name}"
         for path in CORE.rglob("*.py")
         for name in _imports(path)
-        if name.startswith("neje_oracle") and not name.startswith("neje_oracle.shared")
+        if (name.startswith("neje_oracle") and not name.startswith("neje_oracle.shared")) or name.startswith("oracle")
+    ]
+    assert offenders == []
+
+
+def test_image_and_pattern_generation_never_import_the_exhibition() -> None:
+    drawing = [SRC / "neje_oracle" / "blocks" / "imaging", SRC / "neje_oracle" / "blocks" / "patterns"]
+    offenders = [
+        f"{path.relative_to(SRC)}: {name}"
+        for root in drawing
+        for path in root.rglob("*.py")
+        for name in _imports(path)
+        if name.startswith("oracle")
     ]
     assert offenders == []
 

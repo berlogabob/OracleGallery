@@ -6,17 +6,17 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from neje_oracle.blocks.plotter.daemon import (
+from neje_oracle.shared.config import PlotterSettings
+from neje_oracle.shared.models import PlotJobLease, PlotStatus, PlotterControlState, PlotterRuntimeConfig, RuntimeStatus
+from neje_oracle.shared.origin_markers import origin_allowed
+from neje_oracle.shared.store import OracleRuntimeStore, PlotterStore
+from oracle.plotter.daemon import (
     STALE_PLOT_JOB_AFTER,
     PlotterDaemon,
     _apply_current_mark_scale,
     _materialize_scaled_placeholder,
 )
-from neje_oracle.blocks.symbols.svg_normalizer import normalize_svg_file, read_normalized_svg_metadata
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.models import PlotJobLease, PlotStatus, PlotterControlState, PlotterRuntimeConfig, RuntimeStatus
-from neje_oracle.shared.origin_markers import origin_allowed
-from neje_oracle.shared.store import OracleRuntimeStore, PlotterStore
+from oracle.symbols.svg_normalizer import normalize_svg_file, read_normalized_svg_metadata
 from plotter_core.fluidnc.transport import FluidNCTransport
 
 SVG = (
@@ -112,7 +112,7 @@ def test_materialize_scaled_placeholder_applies_symbol_scale_config(tmp_path: Pa
     symbol_path.write_text(SVG, encoding="utf-8")
     scale_path = _write_scale_config(symbol_root, {"kind.svg": 1.75})
 
-    with patch("neje_oracle.blocks.plotter.daemon._scale_config_path", return_value=scale_path):
+    with patch("oracle.plotter.daemon._scale_config_path", return_value=scale_path):
         cached = _materialize_scaled_placeholder(symbol_path, tmp_path / "cache")
 
     metadata = read_normalized_svg_metadata(cached)
@@ -130,8 +130,8 @@ def test_apply_current_mark_scale_overrides_downloaded_normalized_svg(tmp_path: 
     downloaded_svg.write_text(normalize_svg_file(symbol_path, scale=1.0), encoding="utf-8")
 
     with (
-        patch("neje_oracle.blocks.plotter.daemon._symbol_root", return_value=symbol_root),
-        patch("neje_oracle.blocks.plotter.daemon._scale_config_path", return_value=scale_path),
+        patch("oracle.plotter.daemon._symbol_root", return_value=symbol_root),
+        patch("oracle.plotter.daemon._scale_config_path", return_value=scale_path),
     ):
         _apply_current_mark_scale(downloaded_svg, "THE KIND SOUL")
 
@@ -695,7 +695,7 @@ def test_daemon_uses_effective_sample_step_not_raw_config_step(tmp_path: Path):
         sample_steps.append(kwargs["sample_step_mm"])
         return "G21\n; cell-start 0/1\nG0 X0 Y0\n"
 
-    with patch("neje_oracle.blocks.plotter.daemon.generate_sheet_gcode", side_effect=fake_generate_sheet_gcode):
+    with patch("oracle.plotter.daemon.generate_sheet_gcode", side_effect=fake_generate_sheet_gcode):
         daemon.run_cycle()
 
     assert sample_steps

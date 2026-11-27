@@ -9,10 +9,10 @@ from typing import Any
 import uvicorn
 from fastapi import FastAPI
 
-from ...shared.config import FirebaseSettings, UploaderSettings
-from ...shared.store import UploaderStore
-from ..firebase.repository import FirebaseRemoteRepository
-from .session_uploader import SessionUploader
+from neje_oracle.shared.config import FirebaseSettings, UploaderSettings
+from neje_oracle.shared.store import UploaderStore
+from oracle.firebase.repository import FirebaseRemoteRepository
+from oracle.macmini.session_uploader import SessionUploader
 
 
 class UploaderAgentController:

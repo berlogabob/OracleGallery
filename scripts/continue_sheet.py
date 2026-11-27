@@ -14,9 +14,9 @@ from __future__ import annotations
 import argparse
 
 from neje_oracle.app.supervisor import SupervisorService
-from neje_oracle.blocks.plotter.daemon import PlotterDaemon
 from neje_oracle.shared.models import PlotterControlState
 from neje_oracle.shared.store import PlotterStore
+from oracle.plotter.daemon import PlotterDaemon
 
 
 def main() -> int:
