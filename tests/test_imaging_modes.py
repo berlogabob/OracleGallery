@@ -417,3 +417,34 @@ def test_flow_dash_mm_breaks_streamlines() -> None:
     gaps = [math.dist(dashed[i - 1][-1], dashed[i][0]) for i in range(1, len(dashed))]
     assert min(gaps) > 0.05
     assert sum(_path_length(stroke) for stroke in dashed) <= 0.85 * sum(_path_length(stroke) for stroke in continuous)
+
+
+def test_spiral_turns_stay_apart_and_in_step_on_black() -> None:
+    """Neighbouring turns used to wobble out of step and swing past each other, so dark
+    areas read as paired lines and moire bands. Along any ray, the gap between consecutive
+    turns must stay close to the pitch."""
+    from neje_oracle.blocks.imaging.modes import ToneGrid, spiral  # noqa: PLC0415
+
+    pitch = 1.0
+    tone = ToneGrid(darkness=np.ones((40, 40)), cell_mm=1.0, width_mm=40.0, height_mm=40.0)
+    lines = spiral(tone, pitch_mm=pitch, amplitude_mm=0.6, min_darkness=0.05)
+    for ray in (0.3, 1.9, 4.0):
+        dx, dy = math.cos(ray), math.sin(ray)
+        hits = []
+        for line in lines:
+            for (x0, y0), (x1, y1) in zip(line, line[1:], strict=False):
+                # where the segment crosses the ray's line through the centre, on the ray side
+                s0 = (x0 - 20) * dy - (y0 - 20) * dx
+                s1 = (x1 - 20) * dy - (y1 - 20) * dx
+                if s0 * s1 > 0 or s0 == s1:
+                    continue
+                t = s0 / (s0 - s1)
+                px, py = x0 + t * (x1 - x0) - 20, y0 + t * (y1 - y0) - 20
+                along = px * dx + py * dy
+                if 5 < along < 18:
+                    hits.append(along)
+        hits.sort()
+        gaps = [b - a for a, b in zip(hits, hits[1:], strict=False)]
+        assert len(gaps) > 5, "the ray should cross several turns"
+        assert min(gaps) > 0.1 * pitch, f"turns touch along ray {ray}: {min(gaps):.2f} mm"
+        assert max(gaps) < 1.9 * pitch, f"turns pair up along ray {ray}: {max(gaps):.2f} mm gap"
