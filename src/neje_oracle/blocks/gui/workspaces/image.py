@@ -165,6 +165,33 @@ _PERSISTED_MOTIF_KEYS = {
 }
 
 
+# The last uploaded picture, on disk: STATE lives in memory, so every GUI restart (and the
+# switch between neje-gui and neje-draw) dropped it and left the preview blank.
+LAST_IMAGE_DIR = Path(__file__).resolve().parents[5] / "runtime" / "last_image"
+
+
+def _save_last_image(name: str, data: bytes) -> None:
+    try:
+        LAST_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+        for old in LAST_IMAGE_DIR.iterdir():
+            old.unlink()
+        (LAST_IMAGE_DIR / Path(name).name).write_bytes(data)
+    except OSError:
+        pass  # a lost restore is an inconvenience, not a reason to fail the upload
+
+
+def _restore_last_image() -> None:
+    if STATE["bytes"] or not LAST_IMAGE_DIR.is_dir():
+        return
+    for path in LAST_IMAGE_DIR.iterdir():
+        try:
+            STATE["bytes"] = path.read_bytes()
+        except OSError:
+            return
+        STATE["name"] = path.name
+        return
+
+
 def seed_state_from_settings(settings: GuiSettings) -> None:
     """Restore what the operator last chose, so a process restart is not a reset.
 
@@ -178,6 +205,7 @@ def seed_state_from_settings(settings: GuiSettings) -> None:
     ):
         for key, field_name in mapping.items():
             state[key] = getattr(settings, field_name)
+    _restore_last_image()
 
 
 MODE_HELP = {
@@ -188,7 +216,7 @@ MODE_HELP = {
     "contour": "Threshold-band outlines. Detail = number of bands.",
     "crosshatch": "Layered hatching at four angles. Graphic and even; good for flat tone.",
     "flow": "Hatching that follows the form, so shading wraps around shapes. Dash mm breaks the flow into dashes. Best for photographs.",
-    "spiral": "One spiral out from the centre, wobbling harder where the image is dark. Fewest pen lifts of any mode.",
+    "spiral": "One spiral out from the centre, wobbling harder where the image is dark. Cell mm is the gap between loops. Fewest pen lifts of any mode.",
     "wave": 'Rows that ripple wider and faster with darkness. Choose horizontal/vertical and One line to connect rows. "One line" draws straight connector lines across light areas.',
     "stipple": "Density-weighted dots, chained into rows to cut pen lifts. Grainy, organic tone.",
     "squiggle": "One continuous meandering line, packing tighter where the image is dark. Wandering, few pen lifts.",
@@ -322,6 +350,8 @@ def quality_cell_mm(mode: str, quality: str, pen_width_mm: float = PEN_WIDTH_MM_
         return max(_TRACE_CELL_MM[step], pen_width_mm / 2.0)
     if mode == "halftone":
         return max(_HALFTONE_CELL_MM[step], pen_width_mm * 2.0)
+    if mode == "spiral":
+        return max(1.0, _SPACING_MM[step])
     if mode in _DOT_PITCH_MODES:
         return max(_TONE_CELL_MM[step], pen_width_mm * 2.0)
     return _TONE_CELL_MM[step]
@@ -338,8 +368,19 @@ def preview_svg(polylines: list[list[tuple[float, float]]], *, width_mm: float, 
     return render(polylines, width_mm=width_mm, height_mm=height_mm)
 
 
-def _mode_params(mode: str, detail: float, quality: str = "balanced", source: str = "scan") -> dict[str, Any]:
+def _tone_cell_mm() -> float:
+    """The tone grid's cell. For spiral, Cell mm is the loop spacing, so the image is still
+    sampled at 0.5 mm or finer along each loop."""
+    cell = float(STATE["cell_mm"])
+    return min(cell, 0.5) if STATE["mode"] == "spiral" else cell
+
+
+def _mode_params(
+    mode: str, detail: float, quality: str = "balanced", source: str = "scan", cell_mm: float | None = None
+) -> dict[str, Any]:
     """Mode keywords for a quality preset. `detail` is the operator's fine adjustment on top.
+
+    `cell_mm` is the operator's Cell mm field. Only spiral reads it, as the loop spacing.
 
     `source` is what the picture came from; only trace reads it, and only to swap in the
     _AI_LINE_ART_TRACE overrides.
@@ -369,8 +410,11 @@ def _mode_params(mode: str, detail: float, quality: str = "balanced", source: st
             "white_point": WHITE_POINT,
         }
     if mode == "spiral":
+        # Cell mm is the loop spacing the operator sets directly. The preset-and-detail pitch
+        # was floored at 1.0, so at MAX neither field changed the drawing.
+        pitch = cell_mm if cell_mm else max(1.0, _SPACING_MM[step] / scale)
         return {
-            "pitch_mm": max(1.0, _SPACING_MM[step] / scale),
+            "pitch_mm": max(0.3, pitch),
             "min_darkness": WHITE_POINT,
         }
     if mode == "wave":
@@ -492,7 +536,9 @@ def build_sections(
             helper_text(
                 "A single pen cannot print grey. Each mode turns tone into geometry the plotter can actually draw."
             )
-            selected_label = ui.label("No image selected").classes("path-label text-xs")
+            selected_label = ui.label(
+                f"Selected: {STATE['name']}" if STATE["bytes"] else "No image selected"
+            ).classes("path-label text-xs")
 
             async def handle_upload(event: Any) -> None:
                 try:
@@ -505,6 +551,7 @@ def build_sections(
                     return
                 STATE["name"] = name
                 STATE["bytes"] = data
+                _save_last_image(name, data)
                 # A crop is a region of one picture; carrying it onto the next one frames
                 # a detail nobody chose.
                 STATE.update(crop_left=0.0, crop_top=0.0, crop_width=100.0, crop_height=100.0)
@@ -663,7 +710,7 @@ def build_sections(
             oracle.section_title("Pen lifts")
 
             def _lift_label(value: int) -> str:
-                return "off" if value >= 1024 else str(value)
+                return "off" if value >= 1024 else "one line" if value == 0 else str(value)
 
             def _set_lift(e: Any) -> None:
                 set_field("lift_budget", int(e.value))
@@ -680,7 +727,7 @@ def build_sections(
                 fader.classes("w-full tight-slider")
             helper_text(
                 "At max, the slider has no lift limit; lower values join strokes into fewer pen-down runs "
-                "with visible connector lines."
+                "with visible connector lines. At 0, spiral draws one unbroken line, plain through white."
             )
 
             with ui.row().classes("gap-2 w-full items-center"):
@@ -826,7 +873,7 @@ def build_sections(
                 mode=str(STATE["mode"]),
                 width_mm=art_w,
                 height_mm=art_h,
-                cell_mm=float(STATE["cell_mm"]),
+                cell_mm=_tone_cell_mm(),
                 gamma=float(STATE["gamma"]),
                 invert=bool(STATE["invert"]),
                 max_segments=quality_max_segments(str(STATE["quality"])),
@@ -836,7 +883,13 @@ def build_sections(
                 **pen_param,
                 **wave_param,
                 **flow_param,
-                **_mode_params(str(STATE["mode"]), float(STATE["detail"]), str(STATE["quality"]), str(STATE["source"])),
+                **_mode_params(
+                    str(STATE["mode"]),
+                    float(STATE["detail"]),
+                    str(STATE["quality"]),
+                    str(STATE["source"]),
+                    float(STATE["cell_mm"]),
+                ),
             )
             stem = str(STATE["name"] or "image").rsplit(".", 1)[0]
             return oracle.Render(
@@ -973,13 +1026,19 @@ def build_sections(
                 padding_mm=float(SHEET_STATE["padding"]),
                 shape=str(SHEET_STATE["shape"]),
                 mode=str(STATE["mode"]),
-                cell_mm=float(STATE["cell_mm"]),
+                cell_mm=_tone_cell_mm(),
                 **({"pen_width_mm": ctx.settings.pen_width_mm} if STATE["mode"] in _PEN_AWARE_MODES else {}),
                 gamma=float(STATE["gamma"]),
                 invert=bool(STATE["invert"]),
                 max_segments=quality_max_segments(str(STATE["quality"])),
                 min_stroke_mm=ctx.settings.pen_width_mm * 2.0,
-                **_mode_params(str(STATE["mode"]), float(STATE["detail"]), str(STATE["quality"]), str(STATE["source"])),
+                **_mode_params(
+                    str(STATE["mode"]),
+                    float(STATE["detail"]),
+                    str(STATE["quality"]),
+                    str(STATE["source"]),
+                    float(STATE["cell_mm"]),
+                ),
             )
             stem = Path(SHEET_STATE["folder"]).name or "sheet"
             return oracle.Render(

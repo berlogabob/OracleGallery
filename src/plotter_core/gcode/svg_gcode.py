@@ -5,6 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy as np
 from svgpathtools import svg2paths2
 
 from nejedraw_common.config import SYMBOL_FIT_RATIO
@@ -514,35 +515,38 @@ def _simplify_tolerance_mm(svg_path: Path) -> float:
 
 
 def _simplify_polyline(points: list[tuple[float, float]], tolerance: float) -> list[tuple[float, float]]:
+    """Douglas-Peucker, iterative and vectorised.
+
+    The recursive pure-Python version made 74 million distance calls on one 100 000-point
+    spiral stroke: 23 s of a frozen preview, and the same again before a print started. Same
+    splits and same result (distance to the clamped segment, first farthest point wins).
+    """
     if len(points) <= 2 or tolerance <= 0:
         return points
-    max_distance = -1.0
-    split_index = 0
-    start = points[0]
-    end = points[-1]
-    for index, point in enumerate(points[1:-1], start=1):
-        distance = _point_line_distance(point, start, end)
-        if distance > max_distance:
-            max_distance = distance
-            split_index = index
-    if max_distance > tolerance:
-        left = _simplify_polyline(points[: split_index + 1], tolerance)
-        right = _simplify_polyline(points[split_index:], tolerance)
-        return left[:-1] + right
-    return [start, end]
-
-
-def _point_line_distance(point: tuple[float, float], start: tuple[float, float], end: tuple[float, float]) -> float:
-    if start == end:
-        return _distance(point, start)
-    x, y = point
-    x1, y1 = start
-    x2, y2 = end
-    dx = x2 - x1
-    dy = y2 - y1
-    ratio = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / ((dx * dx) + (dy * dy))))
-    projected = (x1 + ratio * dx, y1 + ratio * dy)
-    return _distance(point, projected)
+    xy = np.asarray(points, dtype=float)
+    keep = np.zeros(len(points), dtype=bool)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(points) - 1)]
+    while stack:
+        first, last = stack.pop()
+        if last - first < 2:
+            continue
+        start, end = xy[first], xy[last]
+        inner = xy[first + 1 : last]
+        delta = end - start
+        length_sq = float(delta @ delta)
+        if length_sq == 0.0:
+            distances = np.hypot(*(inner - start).T)
+        else:
+            ratio = np.clip((inner - start) @ delta / length_sq, 0.0, 1.0)
+            distances = np.hypot(*(inner - (start + ratio[:, None] * delta)).T)
+        farthest = int(np.argmax(distances))
+        if distances[farthest] > tolerance:
+            split = first + 1 + farthest
+            keep[split] = True
+            stack.append((first, split))
+            stack.append((split, last))
+    return [points[index] for index in np.flatnonzero(keep)]
 
 
 def _distance(a: tuple[float, float], b: tuple[float, float]) -> float:

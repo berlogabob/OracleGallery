@@ -42,9 +42,9 @@ from neje_oracle.blocks.imaging.modes import (  # noqa: E402
     travel_length_mm,
 )
 from neje_oracle.blocks.imaging.sheet import build_frame_grid, cell_outline  # noqa: E402
-from neje_oracle.shared.config import PlotterSettings  # noqa: E402
-from neje_oracle.shared.pathops import join_with_budget  # noqa: E402
-from neje_oracle.shared.pen_profiles import apply_pen_profile, load_pen_profiles  # noqa: E402
+from nejedraw_common.config import PlotterSettings  # noqa: E402
+from nejedraw_common.pathops import join_with_budget  # noqa: E402
+from nejedraw_common.pen_profiles import apply_pen_profile, load_pen_profiles  # noqa: E402
 from plotter_core.gcode.estimate import estimate, limits_for  # noqa: E402
 from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode, svg_to_polylines_mm  # noqa: E402
 from plotter_core.text import shx  # noqa: E402

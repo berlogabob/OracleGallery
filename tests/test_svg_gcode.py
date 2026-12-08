@@ -675,3 +675,20 @@ def test_lift_budget_1024_is_the_off_position(tmp_path: Path) -> None:
     assert _pen_lift_budget(_svg_with(8)) == 8
     assert _pen_lift_budget(_svg_with(1024)) is None
     assert _pen_lift_budget(_svg_with(2048)) is None
+
+
+def test_simplify_keeps_corners_and_handles_one_long_stroke() -> None:
+    """The recursive simplifier took ~24 s on a 100 000-point one-line spiral, freezing the
+    preview; it must stay fast and still drop only points within tolerance."""
+    import math  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    from plotter_core.gcode.svg_gcode import _simplify_polyline  # noqa: PLC0415
+
+    assert _simplify_polyline([(0, 0), (1, 0.01), (2, 0), (2, 2)], 0.05) == [(0, 0), (2, 0), (2, 2)]
+    spiral = [(t * 0.002 * math.cos(t), t * 0.002 * math.sin(t)) for t in (i * 0.01 for i in range(100_000))]
+    started = time.monotonic()
+    simplified = _simplify_polyline(spiral, 0.05)
+    assert time.monotonic() - started < 5.0
+    assert simplified[0] == spiral[0] and simplified[-1] == spiral[-1]
+    assert 100 < len(simplified) < len(spiral)

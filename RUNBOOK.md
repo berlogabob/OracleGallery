@@ -126,13 +126,36 @@ Default address:
 http://127.0.0.1:8787/
 ```
 
+For drawing work without the exhibition, run the drawing tool instead:
+
+```bash
+uv run neje-draw
+```
+
+It serves `http://127.0.0.1:8788/` with `CREATE` and `SETUP` only: no `PRINT` sheet queue, no
+Firebase switch, no next-action card, no Mac mini or thermal diagnostics. Run one GUI at a
+time. Each process claims the board (`runtime/board.lock`), and a second one refuses to start
+with "the plotter is already in use by ...". Two programs talking to FluidNC at once is what
+panicked the board on 2026-11-27.
+
+The print stream lives inside the GUI process. Stopping or restarting the GUI mid-print cuts
+the print (see "If the GUI was restarted or killed during a print" in §11). Open a fresh browser tab
+after every GUI restart; an old tab's buttons silently do nothing.
+
+The last uploaded `IMAGE` picture is kept in `runtime/last_image/` and comes back after a
+restart, so the preview is not blank.
+
 GUI layout:
 
 - **Machine rail**, left, on every screen: jog, `HOME ALL`/`HOME X`/`HOME Y`, `PEN UP`/`PEN DOWN`,
   `SET WORK ZERO`, and the next action the machine is waiting for. Bringing the machine up
   never requires changing screens.
 - **Top bar**, one 40px line: machine state chip, work position, the **Require Firebase**
-  switch, then `STOP PRINT` and `EMERGENCY STOP` set apart at the far end. Every fact is
+  switch, then `STOP PRINT`, `CHANGE PEN` and `EMERGENCY STOP` set apart at the far end.
+  `CHANGE PEN` mid-print stops at the current line, lifts the pen, parks at machine X0 Y0
+  and opens a dialog: swap the pen, then `DONE` resumes from that line with the pen as it
+  was. The stop point is saved in `spool/paused_print.json`, so it survives a GUI restart;
+  `CHANGE PEN` with no print running opens the same dialog and resumes a saved pause. Every fact is
   rendered once — the sheet id lives on `PRINT`, blockers on the rail, nothing repeats.
 - **Three screens**, replacing the seven numbered tabs. Each fits a 1280×800 window with no
   scrolling (held by `scripts/measure_gui.py --gate`):
@@ -149,7 +172,11 @@ GUI layout:
     plot's pen-lift budget — slider at max = no limit; **Orientation** and **One line**
     appear for `wave` (row direction, and joining all rows into a single stroke —
     One line draws connectors across light areas by design); **Dash mm** appears for
-    `flow` (breaks streamlines into directional dashes). Note the lift budget also
+    `flow` (breaks streamlines into directional dashes). For `spiral`, **Cell mm** is the
+    gap between loops (MAX starts it at 1.0 mm; below the pen width the loops merge into
+    solid black), and **Pen lifts** at `0` ("one line") draws the whole spiral as one
+    unbroken stroke, plain through white areas and cut to the largest circle that fits.
+    The preview card says "Rendering preview..." while it works. Note the lift budget also
     governs `SKETCH` prints: the sketch panel stamps the same budget into its SVG,
     so a low value set for an image carries over to a printed sketch.
   - `SETUP` — the machine, one section at a time behind a segmented switch:
@@ -807,6 +834,26 @@ If FluidNC WebUI opens but GUI says FluidNC is not ready, check the Telnet side 
 If FluidNC state is `Alarm`, inspect the machine physically, then use `UNLOCK ALARM` only when safe.
 
 If every `$` command answers `error:152` ("invalid configuration") and `$CD` reports board `None`, FluidNC panicked and booted its built-in "Default (Test Drive)" config — no motor pins, no limits. The panic skip lasts exactly one boot: the system check restarts the board automatically with `$Bye`, or press `RESTART BOARD` (SETUP → MACHINE, Recovery row). The board is back in ~10 s with the real config; home before printing. A physical power cycle is only needed if the restart does not clear it. The panics correlate with Z-servo moves (brownout suspect): inspect the Z-servo power feed / give the servo its own 5 V supply, and recalibrate the servo pulse range with `scripts/z_servo_tune.py` (the pulse tool; `build_z_range_cal.py` only prints a depth test sheet) so the endpoints sit inside the mechanical range.
+
+Since 2026-11-27 the board runs FluidNC v4.1.1, updated over WiFi from v4.0.3. v4.1.x fixes
+several telnet, WebSocket and watchdog crashes; the plan, backups and rollback are in
+`planning/2026-11-27_FLUIDNC_FIRMWARE_UPDATE_PLAN.md`, the pre-update state in
+`logs/fluidnc_backup/pre_v411_*`. Every fresh-boot Alarm the GUI sees saves `$SS` and
+`[ESP420]` to `logs/fluidnc_resets/reset_<UTC>.txt`. A reset after the update means the
+firmware did not fix it; the next step is the USB serial backtrace, decoded with the
+release's `esp32-wifi-firmware.elf`.
+
+If the GUI was restarted or killed during a print, the stream stopped there. The board
+finishes its few buffered moves and sits Idle, possibly with the pen down. Stop the GUI,
+lift the pen, and record the line: `runtime_state` holds `gcode_lines_sent`, and writing
+`spool/paused_print.json` a few lines earlier redraws a little rather than leaving a gap.
+Then start the GUI and press `CHANGE PEN` → `DONE` to resume. Before restarting a GUI,
+check that no print is running.
+
+If a print must stop while no GUI is running, the GUI's buttons cannot reach the board.
+Use the reset button on FluidNC's own page (`http://192.168.1.201`), but only when no
+GUI is streaming. Or press the TinyBee's reset button, or cut power. Afterwards, home
+(`HOME ALL`).
 
 If FluidNC state is `Hold`, use `RESUME` only when the tool path is safe to continue.
 

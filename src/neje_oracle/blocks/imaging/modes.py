@@ -996,6 +996,9 @@ def crosshatch(
     return _stitch(polylines, stitch_mm) if stitch_mm > 0 else polylines
 
 
+SPIRAL_BAND_BLEND_TURNS = 4.0
+
+
 def spiral(
     tone: ToneGrid,
     *,
@@ -1004,6 +1007,7 @@ def spiral(
     cycles_per_mm: float = 0.5,
     min_darkness: float = 0.05,
     max_points: int = MAX_SPIRAL_POINTS,
+    one_line: bool = False,
 ) -> Polylines:
     """One Archimedean spiral out from the centre, wobbling harder where the image is dark.
 
@@ -1022,6 +1026,11 @@ def spiral(
     center_x = tone.width_mm / 2.0
     center_y = tone.height_mm / 2.0
     reach = math.hypot(tone.width_mm, tone.height_mm) / 2.0
+    if one_line:
+        # One pen-down from centre to edge: the plain baseline crosses white, and the spiral
+        # stops at the inscribed circle, because the corners would cut it into arcs.
+        min_darkness = 0.0
+        reach = min(tone.width_mm, tone.height_mm) / 2.0
     # The step follows the wobble, not the tone grid. Sampling a sine at the cell size
     # aliases it into noise instead of drawing it, and the wobble IS the tone signal here.
     step_mm = 1.0 / (cycles_per_mm * 8.0)
@@ -1037,6 +1046,8 @@ def spiral(
     run: list[tuple[float, float]] = []
     growth = pitch_mm / math.tau  # radius gained per radian
     angle = 0.0
+    previous_cycles = current_cycles = 4
+    band_start_turn = 0.0
     while True:
         radius = growth * angle
         if radius > reach:
@@ -1060,8 +1071,32 @@ def spiral(
         # An accumulated, darkness-driven phase drifted between turns: where neighbours
         # swung towards each other they paired up, and the drift drew moire bands across the
         # gradient. Tone now rides on amplitude alone.
-        cycles_per_turn = max(4, 2 ** round(math.log2(max(1.0, math.tau * radius * cycles_per_mm))))
-        wobble = math.sin(angle * cycles_per_turn) * swing * darkness
+        # The count changes only at whole turns, where every sine is zero; switching mid-turn
+        # stepped the line sideways by up to a full swing.
+        turns = angle / math.tau
+        turn_radius = pitch_mm * math.floor(turns)
+        cycles_per_turn = max(4, 2 ** round(math.log2(max(1.0, math.tau * turn_radius * cycles_per_mm))))
+        if cycles_per_turn != current_cycles:
+            previous_cycles, current_cycles, band_start_turn = current_cycles, cycles_per_turn, math.floor(turns)
+        # Cap the wave's slope at 45 degrees. Within a doubling band the wavelength stretches 2x.
+        # At a band's start, a fixed swing made the waves steep: in-phase neighbours then sat
+        # only ~0.57*pitch apart across the slope, the pen merged them, and every band start
+        # printed as a dark ring. Amplitude proportional to wavelength (radius / count) keeps
+        # the slope, the spacing (>= 0.71*pitch) and the inked length per area the same.
+        # Where the count doubles, the old and new waves cross-fade over BAND_BLEND_TURNS:
+        # a hard switch put an N-cycle turn next to a 2N-cycle turn, out of step, and the
+        # gap between them swung 0.54..1.5*pitch -- one ring of paired lines per band edge.
+        # Cos/sin weights, not linear: the two waves are uncorrelated, so a linear fade dips to
+        # 71% strength mid-blend and each band edge prints lighter. Full cos/sin lets the summed
+        # slope reach ~1.3 where both peak together, so the weights' sum is held to 1.15:
+        # an 81% dip at worst, and the slope stays near the 45-degree cap.
+        blend = min(1.0, (turns - band_start_turn) / SPIRAL_BAND_BLEND_TURNS) * math.pi / 2
+        new_weight, old_weight = math.sin(blend), math.cos(blend)
+        scale = min(1.0, 1.15 / (new_weight + old_weight))
+        wave = new_weight * math.sin(angle * current_cycles) * min(swing, radius / current_cycles)
+        wave += old_weight * math.sin(angle * previous_cycles) * min(swing, radius / previous_cycles)
+        wave *= scale
+        wobble = wave * darkness
         run.append(
             _clip_point(
                 (x + wobble * math.cos(angle), y + wobble * math.sin(angle)),
@@ -1407,6 +1442,8 @@ def tone_to_polylines(
     so a second tone producer costs nothing here.
     """
     _validate_render_request(mode, min_stroke_mm)
+    if mode == "spiral" and lift_budget == 0:
+        params = {**params, "one_line": True}
     strokes = MODES[mode](tone, **params)
     # Centre-out modes carry their own order. Serpentine buckets by floor(first point's y),
     # which would reshuffle a spiral's arcs into a raster scan and add back every pen lift

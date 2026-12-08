@@ -28,9 +28,9 @@ import time
 from pathlib import Path
 
 from neje_oracle.app.supervisor import SupervisorService
-from neje_oracle.shared.gui_settings import GuiSettings
-from neje_oracle.shared.models import PlotterRuntimeState, RuntimeStatus
-from neje_oracle.shared.store import PlotterStore
+from nejedraw_common.gui_settings import GuiSettings
+from nejedraw_common.models import PlotterRuntimeState, RuntimeStatus
+from nejedraw_common.store import PlotterStore
 from plotter_core.fluidnc.transport import PrintStopRequested, _should_send_line, claim_board
 from plotter_core.gcode.estimate import line_times
 

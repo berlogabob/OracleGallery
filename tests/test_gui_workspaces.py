@@ -1214,3 +1214,23 @@ def test_image_size_fields_keep_the_pictures_proportions(monkeypatch: pytest.Mon
     finally:
         image_workspace.STATE.clear()
         image_workspace.STATE.update(previous)
+
+
+def test_spiral_cell_mm_sets_loop_spacing() -> None:
+    """At MAX the preset pitch was floored at 1.0 mm, so Cell mm and Detail changed nothing."""
+    assert image_workspace._mode_params("spiral", 1.0, "max", cell_mm=1.6)["pitch_mm"] == 1.6
+    assert image_workspace._mode_params("spiral", 1.0, "max", cell_mm=0.8)["pitch_mm"] == 0.8
+    assert image_workspace._mode_params("spiral", 1.0, "max")["pitch_mm"] == 1.0
+    assert image_workspace.quality_cell_mm("spiral", "max") == 1.0
+
+
+def test_last_upload_survives_a_restart(tmp_path, monkeypatch) -> None:
+    """The picture lived only in memory, so every GUI restart left the preview blank."""
+    monkeypatch.setattr(image_workspace, "LAST_IMAGE_DIR", tmp_path / "last_image")
+    image_workspace._save_last_image("first.png", b"one")
+    image_workspace._save_last_image("portrait.jpg", b"two")
+    monkeypatch.setitem(image_workspace.STATE, "bytes", b"")
+    monkeypatch.setitem(image_workspace.STATE, "name", "")
+    image_workspace._restore_last_image()
+    assert image_workspace.STATE["bytes"] == b"two"
+    assert image_workspace.STATE["name"] == "portrait.jpg"

@@ -1,0 +1,11 @@
+{
+  "source": "spool/testsvg_20261126_190401_half.gcode",
+  "resume_at_sendable_line": 54184,
+  "pen_was_down": false,
+  "stopped_at_machine_position": [
+    143.1,
+    163.8
+  ],
+  "next_command": "",
+  "stopped_at": "2026-11-26T23:05:46"
+}
