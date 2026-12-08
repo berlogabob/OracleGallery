@@ -14,8 +14,8 @@ from __future__ import annotations
 import argparse
 
 from neje_oracle.app.supervisor import SupervisorService
-from neje_oracle.shared.models import PlotterControlState
-from neje_oracle.shared.store import PlotterStore
+from nejedraw_common.models import PlotterControlState
+from nejedraw_common.store import PlotterStore
 from oracle.plotter.daemon import PlotterDaemon
 from plotter_core.fluidnc.transport import claim_board
 

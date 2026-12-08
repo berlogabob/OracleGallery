@@ -63,3 +63,5 @@ RAW_Patterns/
 # Archived chat logs: kept locally, not worth repo history
 archive/conversations/
 archive/Grok-*.json
+/20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.txt
+graphify-out/cache/

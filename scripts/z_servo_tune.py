@@ -42,9 +42,9 @@ import time
 import tty
 from math import cos, radians
 
-from neje_oracle.shared.config import PlotterSettings
-from neje_oracle.shared.z_positions import ZPulseRange
-from neje_oracle.shared.z_positions import pulse_for_z as shared_pulse_for_z
+from nejedraw_common.config import PlotterSettings
+from nejedraw_common.z_positions import ZPulseRange
+from nejedraw_common.z_positions import pulse_for_z as shared_pulse_for_z
 from plotter_core.fluidnc.transport import FluidNCTransport, claim_board, discover_fluidnc, settings_for_fluidnc_host
 
 MIN_KEY = "$/axes/Z/motor0/rc_servo/min_pulse_us"

@@ -1,0 +1,4 @@
+[VER:4.0 FluidNC v4.0.3 (esp32-wifi) :]
+[OPT:PHS]
+[MSG:Machine: Default (Test Drive)]
+[MSG:Mode=STA:SSID=TechClub:Status=Connected:IP=192.168.1.201:MAC=84-1F-E8-63-E8-74]

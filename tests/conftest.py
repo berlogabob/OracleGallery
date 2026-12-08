@@ -49,3 +49,11 @@ def _fresh_board_probe_cache() -> None:
     from plotter_core.fluidnc.transport import BOARD  # noqa: PLC0415
 
     BOARD.last_probe = None
+
+
+@pytest.fixture(autouse=True)
+def _no_operator_last_image(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The GUI restores the operator's last upload from runtime/; tests must not read or write it."""
+    from neje_oracle.blocks.gui.workspaces import image  # noqa: PLC0415
+
+    monkeypatch.setattr(image, "LAST_IMAGE_DIR", tmp_path / "last_image")

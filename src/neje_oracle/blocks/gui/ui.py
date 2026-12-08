@@ -515,6 +515,8 @@ def render_card(
             if pending["busy"]:
                 pending["dirty"] = True
                 return
+            # A long render left the old cost line up, so it read as "preview does nothing".
+            cost.set_text("Rendering preview...")
             background_tasks.create(refresh_in_background(), name="render_card.refresh")
 
         async def do_print() -> Any:

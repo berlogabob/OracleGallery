@@ -30,7 +30,7 @@ from neje_oracle.blocks.gui.settings_io import load_gui_settings  # noqa: E402
 from neje_oracle.blocks.gui.workspaces.generative import sketch_canvas_mm  # noqa: E402
 from neje_oracle.blocks.imaging.modes import travel_length_mm  # noqa: E402
 from neje_oracle.blocks.patterns import bank  # noqa: E402
-from neje_oracle.shared.config import PlotterSettings  # noqa: E402
+from nejedraw_common.config import PlotterSettings  # noqa: E402
 from plotter_core.gcode.estimate import estimate, limits_for  # noqa: E402
 from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode, svg_to_polylines_mm  # noqa: E402
 

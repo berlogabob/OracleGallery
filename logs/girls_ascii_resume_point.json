@@ -1,0 +1,13 @@
+{
+  "source": "spool/testsvg_20260917_153129.gcode",
+  "resume_at_sendable_line": 137000,
+  "next_command": "",
+  "stopped_after_command": "G1 X125.834 Y141.510",
+  "pen_was_down": false,
+  "stopped_at_machine_position": [
+    125.825,
+    141.5
+  ],
+  "stopped_at": "2026-09-18T12:43:24",
+  "note": "pen lifted to Z0 after the stop; resume must travel to the stop point and lower the pen before continuing the stroke"
+}

@@ -1,0 +1,14 @@
+## $SS
+[MSG:ERR: Showing startup log from previous panic]
+
+## [ESP420]
+Chip ID: 29928
+CPU Cores: 2
+CPU Frequency: 240Mhz
+CPU Temperature: 40.6°C
+Free memory: 110.69 KB
+SDK: v4.4.7-dirty
+Flash Size: 8.00 MB
+[MSG:Mode=STA:SSID=TechClub:Status=Connected:IP=192.168.1.201:MAC=84-1F-E8-63-E8-74]
+FW version: FluidNC v4.0.3
+ok

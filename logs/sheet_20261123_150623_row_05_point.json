@@ -1,0 +1,11 @@
+{
+  "source": "spool/sheet_20261123_150623_row_05.gcode",
+  "resume_at_sendable_line": 1582,
+  "pen_was_down": false,
+  "stopped_at_machine_position": [
+    160.4,
+    119.019
+  ],
+  "next_command": "",
+  "stopped_at": "2026-11-23T15:24:09"
+}

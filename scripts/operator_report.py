@@ -16,8 +16,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from neje_oracle.shared.config import OracleSupervisorSettings
-from neje_oracle.shared.telemetry import EVENTS_FILENAME
+from nejedraw_common.config import OracleSupervisorSettings
+from nejedraw_common.telemetry import EVENTS_FILENAME
 
 
 def main() -> None:

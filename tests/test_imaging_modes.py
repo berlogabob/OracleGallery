@@ -448,3 +448,60 @@ def test_spiral_turns_stay_apart_and_in_step_on_black() -> None:
         assert len(gaps) > 5, "the ray should cross several turns"
         assert min(gaps) > 0.1 * pitch, f"turns touch along ray {ray}: {min(gaps):.2f} mm"
         assert max(gaps) < 1.9 * pitch, f"turns pair up along ray {ray}: {max(gaps):.2f} mm gap"
+
+
+def test_spiral_wave_slope_stays_capped_on_black() -> None:
+    """At the start of each doubling band the waves used to be steep (slope ~1.4), so
+    in-phase neighbours sat ~0.57*pitch apart across the slope and printed as dark rings.
+    The wave's slope relative to the baseline must stay at or under 45 degrees."""
+    from neje_oracle.blocks.imaging.modes import ToneGrid, spiral  # noqa: PLC0415
+
+    tone = ToneGrid(darkness=np.ones((80, 80)), cell_mm=1.0, width_mm=80.0, height_mm=80.0)
+    (line,) = spiral(tone, pitch_mm=1.0, amplitude_mm=0.6, min_darkness=0.05, one_line=True)
+    worst = 0.0
+    for (x0, y0), (x1, y1) in zip(line, line[1:], strict=False):
+        mx, my = (x0 + x1) / 2 - 40, (y0 + y1) / 2 - 40
+        radius = math.hypot(mx, my)
+        if radius < 5:
+            continue
+        radial = abs((x1 - x0) * mx + (y1 - y0) * my) / radius
+        tangential = abs((x1 - x0) * my - (y1 - y0) * mx) / radius
+        worst = max(worst, radial / max(tangential, 1e-9))
+    assert worst < 1.2, f"wave slope {worst:.2f} lets neighbouring turns merge"
+
+
+def test_spiral_one_line_crosses_white_in_one_stroke() -> None:
+    """Pen lifts at 0 must give spiral one pen-down, even through white."""
+    from neje_oracle.blocks.imaging.modes import ToneGrid, tone_to_polylines  # noqa: PLC0415
+
+    darkness = np.zeros((40, 40))
+    darkness[:, 20:] = 1.0
+    tone = ToneGrid(darkness=darkness, cell_mm=1.0, width_mm=40.0, height_mm=40.0)
+    assert len(tone_to_polylines(tone, mode="spiral", lift_budget=1024, pitch_mm=1.0)) > 1
+    lines = tone_to_polylines(tone, mode="spiral", lift_budget=0, pitch_mm=1.0)
+    assert len(lines) == 1
+    assert max(math.hypot(x - 20, y - 20) for x, y in lines[0]) <= 20.5
+
+
+def test_spiral_band_edges_keep_even_spacing() -> None:
+    """Where the wave count doubles, an N-cycle turn sat next to a 2N-cycle turn out of step,
+    and the gap swung 0.54..1.5*pitch: a ring of paired lines at every band edge. Outside
+    the centre, turn-to-turn gaps along any ray must stay near the pitch."""
+    from neje_oracle.blocks.imaging.modes import ToneGrid, spiral  # noqa: PLC0415
+
+    tone = ToneGrid(darkness=np.ones((240, 240)), cell_mm=0.5, width_mm=120.0, height_mm=120.0)
+    (line,) = spiral(tone, pitch_mm=1.0, min_darkness=0.05, one_line=True)
+    points = np.array(line) - 60.0
+    gaps: list[float] = []
+    for ray in np.linspace(0.0, math.tau, 37)[:-1]:
+        dx, dy = math.cos(ray), math.sin(ray)
+        a, b = points[:-1], points[1:]
+        s0 = a[:, 0] * dy - a[:, 1] * dx
+        s1 = b[:, 0] * dy - b[:, 1] * dx
+        crossing = (s0 * s1 <= 0) & (s0 != s1)
+        t = s0[crossing] / (s0[crossing] - s1[crossing])
+        hits = (a[crossing] + (b[crossing] - a[crossing]) * t[:, None]) @ np.array([dx, dy])
+        hits = np.sort(hits[(hits > 10) & (hits < 58)])
+        gaps.extend(np.diff(hits))
+    assert min(gaps) > 0.75, f"turns crowd at a band edge: {min(gaps):.2f} mm"
+    assert max(gaps) < 1.25, f"turns pair up at a band edge: {max(gaps):.2f} mm"
