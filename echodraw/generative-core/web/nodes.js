@@ -21,6 +21,15 @@ const COLOR = {
   output: '#c0392b'
 };
 
+// Inside the NejeDraw GUI the canvas wears the GUI's tokens, like the rest of the page (gui-theme.js).
+if (globalThis.GUI_THEME) {
+  const t = globalThis.GUI_THEME;
+  Object.assign(COLOR, {
+    page: t.surface, body: t.bg, edge: t.border, accent: t.accent,
+    ink: t.text, muted: t['text-muted'], wire: t['text-muted'], output: t.danger
+  });
+}
+
 const graph = { version: 1, seed: 7, output: '', nodes: {}, ui: {} };
 let KINDS = {};
 let selected = null;

@@ -73,6 +73,7 @@ def test_ss_panic_banner_is_an_accepted_false_positive() -> None:
         "[MSG:INFO: ALARM: Homing Fail Approach]",
         "[MSG:INFO: ALARM: Abort Cycle]",
         "[MSG:ERR: Reset to continue]",
+        "[Errno 61] Connection refused",
     ],
 )
 def test_every_observed_code_gets_plain_english(raw: str) -> None:

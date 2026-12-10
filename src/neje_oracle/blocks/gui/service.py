@@ -12,7 +12,15 @@ from plotter_core.fluidnc.transport import claim_board
 from . import screens, tokens
 from .context import GuiContext
 from .styles import page_style
-from .ui import client_timer, estop_button, safe_action_button, stop_button, warning_banner
+from .ui import (
+    action_banner,
+    client_timer,
+    estop_button,
+    primary_action_button,
+    safe_action_button,
+    stop_button,
+    warning_banner,
+)
 from .workspaces import generative, motion, texture
 
 
@@ -27,6 +35,7 @@ def build_page(*, oracle: bool = True) -> None:
         secondary=tokens.TEXT_MID,
         accent=tokens.WARN,
         positive=tokens.OK,
+        info=tokens.ACCENT,  # Quasar's cyan: off-palette, 1.91:1 under white toast text
         negative=tokens.DANGER,
         warning=tokens.WARN,
     )
@@ -67,14 +76,14 @@ def build_page(*, oracle: bool = True) -> None:
             ctx.run_profile_select.set_visibility(oracle)
             ui.element("div").classes("status-spacer")
             stop_button("STOP PRINT", ctx.stop_print).tooltip(
-                "Pauses the current print (feed hold). The machine keeps its position."
+                "Stops after the moves already sent, lifts the pen and remembers the line. Resume from the banner."
             )
             safe_action_button("CHANGE PEN", ctx.change_pen).tooltip(
                 "Pauses at the current line, parks at the homing corner at pen-load height, resumes after DONE."
             )
             ui.element("div").classes("estop-gap")
             estop_button("EMERGENCY STOP", ctx.emergency_stop).tooltip(
-                "Halts all motion NOW (software feed hold). Recover via SETUP → MACHINE."
+                "Halts all motion NOW (software feed hold). To continue, press RESUME in the banner that appears."
             )
         ui.label(
             "Operator GUI is designed for MacBook/tablet width. Use the MacBook operator station for exhibition control."
@@ -86,12 +95,17 @@ def build_page(*, oracle: bool = True) -> None:
             "Plotter offline — check power and WiFi, then press CONNECT on SETUP → MACHINE."
         )
         ctx.offline_banner.set_visibility(False)
+        with action_banner() as ctx.print_banner:
+            ctx.print_banner_label = ui.label("")
+            ctx.print_banner_resume = primary_action_button("RESUME", ctx.banner_resume)
+            ctx.print_banner_cancel = safe_action_button("CANCEL PRINT", ctx.cancel_paused_print)
+        ctx.print_banner.set_visibility(False)
 
         # Machine rail + the screen's own area. Each screen owns everything right of the
         # rail -- canvas, context, action strip -- because "one big thing per screen" cannot
         # be built around a preview column that is pinned to all of them. The old global
         # Sheet Preview card now lives inside PRINT, where deciding-to-print happens.
-        with ui.grid(columns="230px minmax(0, 1fr)").classes("w-full gap-2 min-h-0 workspace-panel workspace-grid"):
+        with ui.grid(columns="250px minmax(0, 1fr)").classes("w-full gap-2 min-h-0 workspace-panel workspace-grid"):
             with ui.column().classes("workspace-scroll"):
                 motion.render_machine_rail(ctx)
             with ui.tab_panels(workspace_tabs, value=ctx.active_workspace["value"]).classes("w-full h-full"):

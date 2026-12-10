@@ -211,6 +211,16 @@ FLUIDNC_ERROR_HELP: tuple[tuple[str, str], ...] = (
         "[msg:err: reset to continue]",
         "The controller is in Alarm and refused the command. Press UNLOCK ALARM, then home.",
     ),
+    # Not controller codes: the socket errors of a board that is off or off the network.
+    # '[Errno 61] Connection refused' alone was the whole answer to a jog (audit 2026-12-10 F-005).
+    (
+        "connection refused",
+        "The plotter is not reachable, so nothing was sent. Check its power and WiFi, then press CONNECT.",
+    ),
+    (
+        "no route to host",
+        "The plotter is not reachable, so nothing was sent. Check its power and WiFi, then press CONNECT.",
+    ),
 )
 
 
@@ -300,8 +310,8 @@ class MachineService:
     def _system_check_block_message(self, result: SystemCheckResult, action: str) -> str:
         first_critical = next((check for check in result.checks if check.level == SystemCheckLevel.CRITICAL), None)
         if first_critical is None:
-            return f"Resolve system checks before {action}"
-        return f"Resolve system check before {action}: {first_critical.name}: {first_critical.message}"
+            return "Not started: a system check failed (see LOGS)"
+        return f"Not started: {first_critical.message} ({first_critical.name} check)"
 
     def stop_print(self) -> ComponentState:
         """Graceful stop: the stream checks this flag between G-code lines, drains the
@@ -339,8 +349,10 @@ class MachineService:
             return self.runtime_store.set_component("print", ComponentStatus.WARNING, message=message)
         readiness = self.runtime_store.load_plotter_readiness()
         if not readiness.work_zero_set:
-            message = f"Set work zero before {action}"
-            append_log("plotter", f"{what} print blocked: {message}", level="warning", settings=self.settings)
+            # Names the control to press, not the internal command: PRINT TEXT answered
+            # 'before PRINT SVG' and TRACE FRAME 'before PRINT SHEET' (audit 2026-12-10 F-010).
+            message = "Set work zero first: SET WORK ZERO in the left rail, then press the button again"
+            append_log("plotter", f"{what} print blocked ({action}): {message}", level="warning", settings=self.settings)
             return self.runtime_store.set_component("print", ComponentStatus.WARNING, message=message)
         probe = self.probe_fluidnc()
         self.check_fluidnc(probe)
@@ -359,7 +371,7 @@ class MachineService:
 
     @_one_print_at_a_time
     def print_uploaded_svg(self, gui_settings: GuiSettings, *, svg_bytes: bytes, original_name: str) -> ComponentState:
-        blocked = self._print_preflight(gui_settings, action="PRINT SVG", what="Uploaded SVG")
+        blocked = self._print_preflight(gui_settings, action="PRINT SVG", what="Drawing")
         if blocked is not None:
             return blocked
         self.paused_print_path.unlink(missing_ok=True)  # a new print supersedes a paused one
@@ -379,7 +391,7 @@ class MachineService:
                 "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
             )
 
-        if (blocked := self._travel_block(job.gcode, what="Uploaded SVG")) is not None:
+        if (blocked := self._travel_block(job.gcode, what="Drawing")) is not None:
             return blocked
         return self._stream_gcode(job.gcode, sheet_id=job.sheet_id, label=job.label, gui_settings=gui_settings)
 
@@ -434,7 +446,7 @@ class MachineService:
         sheet_id: str,
         label: str,
         gui_settings: GuiSettings,
-        kind: str = "Uploaded SVG",
+        kind: str = "Drawing",
         should_stop: Callable[[], bool] | None = None,
         done_before: int = 0,
         whole_total: int | None = None,
@@ -624,6 +636,12 @@ class MachineService:
         self.paused_print_path.write_text(json.dumps(point, indent=2) + "\n", encoding="utf-8")
         append_log("plotter", f"{kind} pause point: line {sent}/{total} of {sheet_id}", settings=self.settings)
 
+    def discard_paused_print(self) -> ComponentState:
+        """CANCEL PRINT: forget the resume point of a stopped print."""
+        self.paused_print_path.unlink(missing_ok=True)
+        append_log("plotter", "Paused print cancelled by operator", level="warning", settings=self.settings)
+        return self.runtime_store.set_component("print", ComponentStatus.STOPPED, message="Paused print cancelled")
+
     def paused_print(self) -> dict[str, object] | None:
         try:
             return json.loads(self.paused_print_path.read_text(encoding="utf-8"))
@@ -647,6 +665,11 @@ class MachineService:
         point = self.paused_print()
         if point is None:
             return self.runtime_store.set_component("print", ComponentStatus.WARNING, message="No paused print")
+        # DONE lifts the pen and resumes in one press, so the Idle check below could run while
+        # that move was still planned: 'state Run', resume refused (audit 2026-12-10 F-006).
+        # A dwell is the controller's own sync point -- it acks once the planner is empty
+        # (10 ms, not zero: a zero dwell may be skipped). If it fails, the preflight says why.
+        self.transport_factory(self.plotter_settings).send_commands(["G4 P0.01"], timeout_seconds=5.0)
         blocked = self._print_preflight(gui_settings, action="RESUME", what="Paused print")
         if blocked is not None:
             return blocked
@@ -949,7 +972,11 @@ class MachineService:
     def emergency_stop_fluidnc(self) -> ComponentState:
         result = self.transport_factory(self.plotter_settings).feed_hold()
         self.runtime_store.save_plotter_readiness(
-            PlotterReadinessState(message="Emergency stop sent; readiness cleared")
+            PlotterReadinessState(
+                message="Emergency stop sent; readiness cleared"
+                if result.ok
+                else "Emergency stop NOT sent: plotter unreachable"
+            )
         )
         control = self.runtime_store.load_print_control()
         control.print_enabled = False
@@ -1209,7 +1236,7 @@ class MachineService:
         state = PlotterStore(self.plotter_settings.db_path).load_runtime_state()
         if state.status == RuntimeStatus.PRINTING:
             self.runtime_store.set_component(
-                "fluidnc", ComponentStatus.WARNING, message=f"{action} blocked while plotter is printing"
+                "fluidnc", ComponentStatus.WARNING, message=f"A print is running: {action} waits until it ends or is stopped"
             )
             return False
         control = self.runtime_store.load_print_control()

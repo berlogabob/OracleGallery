@@ -1,0 +1,35 @@
+url: http://127.0.0.1:8799
+name: change_sheet_layout_and_reload
+tags: [audit]
+---
+# Earlier versions typed into 'Field W mm'. Maestro web leaves the caret in front of the number already
+# there and cannot select it, so 200 became 200250: the flow was wrong, not the app. A select has no caret.
+# Runs against the audit sandbox on :8799 (neje-draw, scratch data, fake board) -- never the live
+# GUI on 8788: these flows press machine controls. Maestro web is fixed at ~1024 px wide; the
+# scrollUntilVisible steps date from when that width stacked the layout and now pass at once.
+# A tap sent while the page is still settling only hovers the button, hence the waits and re-taps.
+# A setting changed on SETUP -> SHEET survives a page reload.
+- launchApp
+- extendedWaitUntil:
+    visible: ".*IDLE.*"
+    timeout: 20000
+- tapOn: "SETUP"
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "SHEET"
+- waitForAnimationToEnd: { timeout: 1500 }
+- assertVisible: "Hex"
+- tapOn: "Hex"
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "Straight"
+- waitForAnimationToEnd: { timeout: 2500 }
+- assertVisible: "Straight"
+- launchApp
+- extendedWaitUntil:
+    visible: ".*IDLE.*"
+    timeout: 20000
+- tapOn: "SETUP"
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "SHEET"
+- waitForAnimationToEnd: { timeout: 1500 }
+- assertVisible: "Straight"
+- assertNotVisible: "Hex"

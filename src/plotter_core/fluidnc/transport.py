@@ -650,10 +650,16 @@ class FluidNCTransport:
             last_status = controller.raw_status
             if controller.is_idle:
                 return
-            if controller.is_alarm or controller.is_hold:
+            if controller.is_alarm:
                 raise RuntimeError(
                     f"FluidNC entered {controller.state.value} while waiting for motion to complete after streaming {sheet_id}: {last_status}"
                 )
+            if controller.is_hold:
+                # The same rule as mid-stream (_stream_line): EMERGENCY STOP is a feed hold; wait for
+                # RESUME, however long. Failing here made the outcome of a stop depend on whether it
+                # landed in the last buffered moves: the board kept moves it would still draw on
+                # resume, under a 'failed' print that never said printed (audit 2026-12-10 F-004).
+                deadline = time.monotonic() + timeout
             time.sleep(min(0.25, max(0.0, deadline - time.monotonic())))
 
         raise RuntimeError(

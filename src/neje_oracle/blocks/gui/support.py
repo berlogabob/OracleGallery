@@ -248,6 +248,33 @@ def _manifest_item_counts(manifest_path: Path | None) -> dict[str, int]:
     return {"user": user, "idle": idle, "total": len(items)}
 
 
+def plain_modal_state(modal: str) -> str:
+    """'[GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0 S0]' as the two facts an operator can use.
+
+    The tile showed the raw line, cut off after 'M5 M...' (audit 2026-12-10 F-011).
+    """
+    words = set(modal.replace("[GC:", " ").replace("]", " ").split())
+    names = (("G21", "mm"), ("G20", "inch"), ("G90", "absolute moves"), ("G91", "relative moves"))
+    return ", ".join(name for code, name in names if code in words) or "-"
+
+
+def draw_chip_text(run_status: str, board_state: str, paused: Mapping[str, Any] | None) -> str:
+    """What neje-draw's state chip says: the board's state and the print's, never the Oracle queue's.
+
+    The runtime status belongs to the queue. A finished direct print leaves it 'operator paused'
+    on purpose, so the queue does not start by itself -- and the chip read OPERATOR PAUSED on an
+    idle machine (audit 2026-12-10 F-001). Alarm and Hold outrank the print: after an emergency
+    stop the stream is still 'printing' while nothing moves.
+    """
+    board = board_state.split(":")[0].strip().lower()
+    if board in {"alarm", "hold", "door"}:
+        return board
+    if "paused" in run_status:
+        line = (paused or {}).get("done", (paused or {}).get("sent"))
+        return "idle" if line is None else f"paused at line {line}"
+    return run_status
+
+
 def format_progress(status: Mapping[str, Any], now: datetime) -> str:
     """The CREATE strip's live progress line: percent, elapsed, and a done-time estimate.
 
@@ -296,7 +323,7 @@ def canvas_map_svg(
     scale = width_px / canvas_w
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width_px:.0f}" height="{canvas_h * scale + 16:.0f}" '
-        f'viewBox="-2 -14 {canvas_w * scale + 4:.1f} {canvas_h * scale + 16:.1f}" font-family="monospace" font-size="10">',
+        f'viewBox="-2 -14 {canvas_w * scale + 4:.1f} {canvas_h * scale + 16:.1f}" font-family="monospace" font-size="12">',
         f'<rect x="0" y="0" width="{canvas_w * scale:.1f}" height="{canvas_h * scale:.1f}" '
         'style="fill:var(--surface);stroke:var(--border)"/>',
         '<text x="0" y="-4" style="fill:var(--text-mid)">0,0</text>'

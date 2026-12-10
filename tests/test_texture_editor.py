@@ -73,3 +73,11 @@ def test_editor_loads_no_external_scripts():
     """
     html = (WEB / "nodes.html").read_text(encoding="utf-8")
     assert "http://" not in html and "https://" not in html
+
+
+def test_embedded_pages_load_the_gui_theme_before_their_own_scripts():
+    """Without gui-theme.js the pages fall back to their cream, silently (audit 2026-12-10 F-031)."""
+    assert (WEB / "gui-theme.js").is_file()
+    for page in ("index.html", "nodes.html"):
+        html = (WEB / page).read_text(encoding="utf-8")
+        assert '<script src="gui-theme.js"></script>\n</head>' in html, page

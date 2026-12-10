@@ -39,7 +39,11 @@ from .ui import (
     mini_metric,
     primary_action_button,
     safe_action_button,
+    section_switch,
     section_title,
+)
+from .ui import (
+    switch as toggle_switch,
 )
 from .workspaces import calibration, connection, generative, grid, history, image, tests, texture, work
 
@@ -133,7 +137,7 @@ def build_create(ctx: GuiContext) -> None:
     removed from the DOM reloads cold; set_visibility only toggles CSS).
     """
     with ui.column().classes("workspace-scroll gap-2"):
-        switch = ui.toggle(
+        switch = section_switch(
             {
                 "sketch": "SKETCH",
                 "texture": "TEXTURE",
@@ -144,7 +148,7 @@ def build_create(ctx: GuiContext) -> None:
                 "motif": "MOTIF",
             },
             value="sketch",
-        ).props("dense no-caps unelevated toggle-color=primary")
+        )
 
         panes: dict[str, ui.element] = {}
 
@@ -233,12 +237,20 @@ def build_create(ctx: GuiContext) -> None:
                 "Press again to stop."
             )
             ctx.trace_button = trace_button
+
+            def has_drawing() -> bool:
+                ready = _active().ready
+                return ready is None or ready()
+
+            ctx.lock_while_printing(trace_button, during_trace=False, ready=has_drawing)
             loop_box = (
-                ui.checkbox("LOOP")
+                toggle_switch("LOOP")  # a switch like every other setting; it was the one checkbox (audit 2026-12-10 F-025)
                 .bind_value(ctx, "frame_loop")
                 .tooltip("TRACE FRAME keeps circling the drawing until STOP or PRINT.")
             )
-            print_button = primary_action_button("PRINT", strip_print)
+            print_button = ctx.lock_while_printing(
+                primary_action_button("PRINT", strip_print), during_trace=False, ready=has_drawing
+            )
 
         ctx.print_progress_card.set_visibility(False)
 
@@ -254,6 +266,7 @@ def build_create(ctx: GuiContext) -> None:
                 print_button.set_text(entry.print_label)
             if entry.on_show is not None:
                 entry.on_show()
+            ctx.apply_print_locks()  # PRINT follows the source now on screen
 
         switch.on_value_change(lambda event: show(event.value))
         show(switch.value)
@@ -270,7 +283,7 @@ def build_setup(ctx: GuiContext) -> None:
     on an operator screen hidden state is a safety property.
     """
     with ui.column().classes("workspace-scroll gap-2"):
-        switch = ui.toggle(
+        switch = section_switch(
             {
                 "machine": "MACHINE",
                 "pen": "PEN",
@@ -280,7 +293,7 @@ def build_setup(ctx: GuiContext) -> None:
                 "advanced": "ADVANCED",
             },
             value="machine",
-        ).props("dense no-caps unelevated toggle-color=primary")
+        )
 
         boxes: dict[str, ui.element] = {}
         boxes["machine"] = ui.column().classes("w-full gap-2")

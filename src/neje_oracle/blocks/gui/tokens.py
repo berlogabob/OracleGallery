@@ -39,10 +39,9 @@ WARN_WASH = "#FDF3D9"
 FONT_UI = "system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 FONT_MONO = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace"
 
-TYPE_XS = "10px"  # micro labels, metric captions -- the floor, nothing below it
+TYPE_XS = "12px"  # micro labels, metric captions -- the floor, nothing below it (10px until audit 2026-12-10 F-028)
 TYPE_SM = "12px"  # helper text, chips, readouts
-TYPE_MD = "13px"  # section titles
-TYPE_LG = "14px"  # tabs, buttons, body
+TYPE_LG = "14px"  # tabs, buttons, body, card titles and instructions (13px TYPE_MD went with audit 2026-12-10 F-028)
 
 # --- motion ---------------------------------------------------------------------
 # Two durations and one curve, and they are actually referenced by styles.py -- the
@@ -78,7 +77,6 @@ CSS_VARIABLES: dict[str, str] = {
     "--font-mono": FONT_MONO,
     "--type-xs": TYPE_XS,
     "--type-sm": TYPE_SM,
-    "--type-md": TYPE_MD,
     "--type-lg": TYPE_LG,
     "--dur-fast": DUR_FAST,
     "--dur-med": DUR_MED,

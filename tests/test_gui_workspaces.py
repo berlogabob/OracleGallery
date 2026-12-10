@@ -1320,3 +1320,143 @@ def test_print_history_names_each_job_and_finds_its_drawing(tmp_path: Path) -> N
     assert [row.name for row in rows] == ["testsvg_20260101_000000", "041235_rings (resumed from line 2186)", "041235_rings"]
     assert rows[2].error == "Timed out" and rows[2].svg is not None
     assert rows[0].svg is None  # pruned from the spool: no REPRINT
+
+
+def test_a_refused_second_print_leaves_the_running_print_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Audit 2026-12-10 F-002: PRINT pressed during a print cleared the flag CHANGE PEN reads."""
+    import asyncio  # noqa: PLC0415
+
+    from nejedraw_common.models import ComponentState, ComponentStatus  # noqa: PLC0415
+
+    ctx = _new_ctx(monkeypatch)
+    refused = ComponentState(component="print", status=ComponentStatus.WARNING, message="A print is already running")
+
+    async def blocking(func, *args, **kwargs):  # type: ignore[no-untyped-def]
+        return func(*args, **kwargs)
+
+    opened: list[str] = []
+
+    async def pen_change_dialog() -> None:
+        opened.append("pen change")
+
+    monkeypatch.setattr(ctx, "_blocking", blocking)
+    monkeypatch.setattr(ctx, "_pen_change_dialog", pen_change_dialog)
+    monkeypatch.setattr(ctx.supervisor, "paused_print", lambda: {"sent": 90})
+    monkeypatch.setattr(ctx, "notify_refusal", lambda *a, **k: None)
+    monkeypatch.setattr(ctx, "refresh_status", lambda: None)
+    monkeypatch.setattr(ctx, "refresh_logs", lambda: None)
+
+    ctx._print_running = True  # the first print is still streaming
+    ctx._pen_change_after_stop = True  # and CHANGE PEN is waiting for it to stop
+    with ui.column():
+        assert asyncio.run(ctx._run_print(lambda: refused)) is False
+
+    assert ctx._print_running is True
+    assert ctx._pen_change_after_stop is True and opened == []  # the refused press must not open the dialog early
+
+    ctx._print_running = False  # a print of its own still clears the flag when it ends
+    with ui.column():
+        asyncio.run(ctx._run_print(lambda: refused))
+    assert ctx._print_running is False
+
+
+def test_the_print_banner_names_the_stop_and_the_way_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Audit 2026-12-10 F-004/F-018: a stopped print showed nothing but the chip."""
+    ctx = _new_ctx(monkeypatch)
+    with ui.column():
+        ctx.print_banner = ui.row()
+        ctx.print_banner_label = ui.label("")
+        ctx.print_banner_resume = ui.label("")
+        ctx.print_banner_cancel = ui.label("")
+    paused = {"sent": 540, "done": 560, "total": 1196, "whole": 1196, "label": "TEXT"}
+    monkeypatch.setattr(ctx.supervisor, "paused_print", lambda: paused)
+
+    ctx._refresh_print_banner(printing=False)  # stopped with a resume point
+    assert ctx.print_banner.visible and ctx.print_banner_cancel.visible
+    assert ctx.print_banner_label.text == "Print paused at line 560 of 1196: TEXT"
+    assert ctx.print_banner_resume.text == "RESUME FROM LINE 560"
+
+    ctx._controller_state = "Hold:0"
+    ctx._refresh_print_banner(printing=True)  # emergency stop mid-print: the stream waits for cycle start
+    assert ctx.print_banner.visible and not ctx.print_banner_cancel.visible
+    assert ctx.print_banner_resume.text == "RESUME" and "EMERGENCY STOP" in ctx.print_banner_label.text
+
+    ctx._controller_state = "Run"
+    ctx._refresh_print_banner(printing=True)  # an ordinary print: no banner
+    assert not ctx.print_banner.visible
+
+
+def test_controls_are_disabled_while_a_print_streams(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Audit 2026-12-10 F-017: jog and PRINT stayed enabled during a print and were refused by toast."""
+    ctx = _new_ctx(monkeypatch)
+    with ui.column():
+        jog = ctx.lock_while_printing(ui.button("X+"))
+        print_button = ctx.lock_while_printing(ui.button("PRINT"), during_trace=False)
+    monkeypatch.setattr("neje_oracle.blocks.gui.context.read_plotter_status", lambda: {"status": "printing"})
+    ctx.refresh_status()
+    assert not jog.enabled and not print_button.enabled
+
+    ctx._frame_task = object()  # a frame trace: the strip stays live, the same button stops it
+    ctx.refresh_status()
+    assert not jog.enabled and print_button.enabled
+
+    ctx._frame_task = None
+    monkeypatch.setattr("neje_oracle.blocks.gui.context.read_plotter_status", lambda: {"status": "idle"})
+    ctx.refresh_status()
+    assert jog.enabled and print_button.enabled
+
+
+def test_write_to_board_offers_only_what_changed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Audit 2026-12-10 F-019: the confirm read 'Set {} on the controller' and still offered the write."""
+    ctx = _new_ctx(monkeypatch)
+    asked: list[str] = []
+    monkeypatch.setattr(ctx, "confirm_action", lambda title, message, action, **_: asked.append(message))
+    with ui.column():
+        ctx.controller_fields = {"x_accel": ui.number(value=150), "y_accel": ui.number(value=150)}
+
+        ctx.write_controller_settings()  # nothing read from the board yet
+        assert asked == []
+
+        ctx._board_values = {"x_accel": 150.0, "y_accel": 150.0}
+        ctx.write_controller_settings()  # the fields match the board
+        assert asked == []
+
+        ctx.controller_fields["x_accel"].value = 200
+        ctx.write_controller_settings()
+    assert len(asked) == 1 and "x accel 150 \u2192 200" in asked[0] and "y accel" not in asked[0]
+
+
+def test_number_fields_read_a_comma_as_a_decimal_point() -> None:
+    """Audit 2026-12-10 F-025: fields showed '0,3' on a comma locale beside readouts printed with dots."""
+    from types import SimpleNamespace
+
+    from neje_oracle.blocks.gui import ui as oracle
+
+    with ui.column():
+        field = oracle.number_field("Pen width mm", value=0.3, min=0.05, max=3, step=0.05)
+    assert field._props["type"] == "text"  # the browser no longer draws it in the OS number format
+    read = lambda text: field._event_args_to_value(SimpleNamespace(args=text))  # noqa: E731
+    assert read("0,45") == read("0.45") == 0.45
+    assert read("") is None
+    assert read("abc") == 0.3  # not a number: the last value stays
+    field._step_by(1)
+    assert field.value == 0.35
+    field.value = 9
+    field.sanitize()
+    assert field.value == 3  # min/max still clamp
+
+
+def test_the_chip_says_connecting_until_the_board_has_answered(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Audit 2026-12-10 F-027: on a cold start the chip read IDLE before anything had been asked."""
+    monkeypatch.setattr("neje_oracle.blocks.gui.context.load_gui_settings", lambda *a, **k: GuiSettings())
+    monkeypatch.setattr("neje_oracle.blocks.gui.context.read_plotter_status", lambda: {"status": "idle"})
+    ctx = GuiContext(oracle=False)
+    with ui.column():
+        ctx.live_labels["fluidnc"] = ui.label("")
+    ctx.refresh_status()
+    assert "CONNECTING" in ctx.live_labels["fluidnc"].text
+
+    ctx._probed = True
+    ctx.update_fluidnc_labels({"controller_state": "Idle"})
+    ctx.refresh_status()
+    assert "IDLE" in ctx.live_labels["fluidnc"].text

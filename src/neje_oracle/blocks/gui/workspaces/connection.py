@@ -11,12 +11,12 @@ from ..context import GuiContext
 from ..ui import (
     card,
     client_timer,
-    danger_action_button,
     helper_text,
     mini_metric,
     number_control,
     primary_action_button,
     safe_action_button,
+    stop_button,
     toolbar,
 )
 
@@ -27,8 +27,10 @@ def build(ctx: GuiContext) -> None:
         with card("FluidNC Connection", compact=True):
             helper_text("Connect and recover the controller. Jog and homing are in the left rail.")
             with ui.row().classes("gap-2"):
-                primary_action_button("CONNECT", lambda: ctx.check_fluidnc(scan=False))
-                safe_action_button("SCAN LAN", ctx.scan_fluidnc)
+                ctx.lock_while_printing(
+                    primary_action_button("CONNECT", lambda: ctx.check_fluidnc(scan=False, pressed=True))
+                )
+                ctx.lock_while_printing(safe_action_button("SCAN LAN", ctx.scan_fluidnc))
             with ui.grid(columns=4).classes("w-full gap-1"):
                 for key, label in (
                     ("webui", "Browser UI"),
@@ -43,7 +45,7 @@ def build(ctx: GuiContext) -> None:
                 stub = ui.label("")
                 stub.set_visibility(False)
                 ctx.fluidnc_labels[key] = stub
-            message = ui.label("Not connected").classes("path-label text-xs font-bold")
+            message = helper_text("Not connected")  # wraps: one clipped line hid the reason (audit 2026-12-10 F-011)
             ctx.fluidnc_labels["message"] = message
             # The address detail rode along as its own cryptic line ("- · :23" before any
             # connection). It is diagnostic, not operational: a tooltip on the message.
@@ -60,11 +62,13 @@ def build(ctx: GuiContext) -> None:
             # RESUME (F-003), one mouse-slip from aborting instead of resuming.
             with ui.row().classes("w-full gap-2 items-center"):
                 helper_text("Recovery (alarm or hold only):")
-                safe_action_button("UNLOCK", ctx.unlock_alarm)
-                safe_action_button("Resume", ctx.resume_after_hold)
+                # Each is live only in the state it clears (and while the state is unknown).
+                ctx.recovery_buttons[("alarm",)] = safe_action_button("UNLOCK", ctx.unlock_alarm)
+                ctx.recovery_buttons[("hold", "door")] = safe_action_button("RESUME", ctx.resume_after_hold)
                 ui.element("div").classes("status-spacer")
-                danger_action_button("RESTART BOARD", ctx.restart_board)
-                danger_action_button("RESET / ABORT", ctx.soft_reset)
+                # Outlined, not filled: the red fill is the emergency stop's and a destructive confirm's.
+                stop_button("RESTART BOARD", ctx.restart_board)
+                stop_button("RESET / ABORT", ctx.soft_reset)
 
         with card("Controller settings", compact=True):
             helper_text(
@@ -88,8 +92,10 @@ def build(ctx: GuiContext) -> None:
                         on_change=lambda: None,
                     )
             with toolbar():
-                safe_action_button("READ FROM BOARD", ctx.load_controller_settings)
-                danger_action_button("WRITE TO BOARD", ctx.write_controller_settings)
+                ctx.lock_while_printing(
+                    safe_action_button("READ FROM BOARD", lambda: ctx.load_controller_settings(pressed=True))
+                )
+                ctx.lock_while_printing(stop_button("WRITE TO BOARD", ctx.write_controller_settings))
 
         # Defer the initial async probe until the page event loop is running.
         client_timer(0.1, lambda: ctx.check_fluidnc(scan=False), once=True)

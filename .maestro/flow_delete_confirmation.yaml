@@ -1,0 +1,27 @@
+url: http://127.0.0.1:8799
+name: delete_motif_asks_first
+tags: [audit]
+---
+# Runs against the audit sandbox on :8799 (neje-draw, scratch data, fake board) -- never the live
+# GUI on 8788: these flows press machine controls. Maestro web is fixed at ~1024 px wide; the
+# scrollUntilVisible steps date from when that width stacked the layout and now pass at once.
+# A tap sent while the page is still settling only hovers the button, hence the waits and re-taps.
+# The one destructive action on CREATE asks before acting, and CANCEL leaves the bank alone.
+- launchApp
+- extendedWaitUntil:
+    visible: ".*IDLE.*"
+    timeout: 20000
+- tapOn: "CREATE"
+- scrollUntilVisible: { element: "SKETCH", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "MOTIF"
+- scrollUntilVisible: { element: "DELETE", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: { text: "DELETE", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "DELETE MOTIF" }
+    commands:
+      - tapOn: { text: "DELETE", retryTapIfNoChange: false }
+- assertVisible: "DELETE MOTIF"
+- tapOn: "CANCEL"
+- assertNotVisible: "DELETE MOTIF"

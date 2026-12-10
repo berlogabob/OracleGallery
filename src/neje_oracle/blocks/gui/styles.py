@@ -16,7 +16,12 @@ PAGE_STYLE = """
 __TOKENS_PLACEHOLDER__
   body { background: var(--bg); color: var(--text); overflow: auto; font-family: var(--font-ui); }
   .q-field__control { min-height: 40px !important; }
-  .q-field__label { font-size: var(--type-sm); }
+  /* A floated label is drawn at 0.75 of this: 12px, the floor. It was 12px here and 9-10px floated
+     (audit 2026-12-10 F-028). */
+  .q-field__label { font-size: calc(var(--type-sm) / 0.75); }
+  /* Quasar's own 3px and 4px corners, on the house radius (audit 2026-12-10 F-032). */
+  .q-field--outlined .q-field__control, .q-field--outlined .q-field__control:before,
+  .q-field--outlined .q-field__control:after, .q-menu, .q-notification, .q-tooltip { border-radius: var(--radius-sm); }
   /* nicegui's own page padding is absent from every height calculation below, so the
      shell owns the viewport outright rather than racing it. */
   .nicegui-content { padding: 0 !important; }
@@ -34,17 +39,36 @@ __TOKENS_PLACEHOLDER__
   }
   .oracle-title { letter-spacing: 0.16em; color: var(--accent); }
   .compact-card { padding: 10px 12px !important; }
-  /* One 40px bar carries identity, navigation, state, position, profile and the stops.
+  /* One 50px bar (40px until the stops grew to 44px touch targets) carries identity, navigation,
+     state, position, profile and the stops.
      It replaces a 44px header row plus a ~40px status row; the reclaimed height goes to
      the canvas, which is the thing an operator actually watches. */
   .top-bar {
-    height: 40px;
+    height: 50px;
     flex-wrap: nowrap;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
-    padding: 2px 10px;
+    /* 13px: the rail card's content edge below it (12px padding + 1px border). It was 10px, and the
+       title, the tabs and the rail text missed each other by 3px (audit 2026-12-10 F-032). */
+    padding: 2px 13px;
+    /* Below the two-column breakpoint the page scrolls as a whole; the stops and the state
+       chip must not scroll away with it (audit 2026-12-10 F-003). */
+    position: sticky;
+    top: 0;
+    z-index: 10;
   }
-  .top-title { font-size: var(--type-lg); }
+  /* The stops keep their size and stay on one line; the position readout is what gives way. */
+  .top-bar .q-btn { flex: 0 0 auto; }
+  .top-bar .q-btn .q-btn__content { flex-wrap: nowrap; white-space: nowrap; }
+  .top-bar .position-readout { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* The product name is not a tab: muted, heavier, and fenced off from them (audit 2026-12-10 F-030). */
+  .top-title {
+    font-size: var(--type-lg);
+    font-weight: 800;
+    color: var(--text-muted);
+    padding-right: var(--space-md);
+    border-right: 1px solid var(--border);
+  }
   .top-bar .workspace-tabs { border: 0; background: transparent; min-height: 36px; flex: 0 1 auto; }
   .top-bar .q-tab { min-height: 34px; }
   .print-canvas { min-width: 0; overflow: hidden; }
@@ -84,6 +108,10 @@ __TOKENS_PLACEHOLDER__
   /* A deliberate dead zone, not decoration: the one control that must never be pressed
      by accident does not sit flush against the one next to it. */
   .estop-gap { width: var(--space-lg); flex: 0 0 auto; }
+  /* The two stops are the tallest targets in the bar (44 px; EMERGENCY STOP was its shortest
+     button at 31 px), and STOP PRINT stands clear of CHANGE PEN (audit 2026-12-10 F-022, F-034). */
+  .top-bar .oracle-btn-stop, .top-bar .oracle-btn-estop { min-height: 44px; }
+  .top-bar .oracle-btn-stop { margin-right: var(--space-lg); }
   .state-chip {
     font-size: var(--type-sm);
     font-weight: 700;
@@ -147,9 +175,43 @@ __TOKENS_PLACEHOLDER__
   }
   .preview-frame { flex: 1 1 auto; min-height: 0; overflow: auto; width: 100%; }
   .preview-frame svg { display: block; width: auto; height: auto; max-width: none; max-height: none; }
+  /* The CREATE canvas shows the whole drawing, fitted, with room for a stroke on its edge. It sat
+     at natural size in the top-left corner: a line of text 227px wide in a 685px pane, its first
+     stroke cut in half (audit 2026-12-10 F-013). */
+  .preview-frame.preview-fill { display: flex; padding: var(--space-md); box-sizing: border-box; overflow: hidden; }
+  .preview-frame.preview-fill > svg { flex: 1 1 auto; min-width: 0; min-height: 0; width: 100%; height: 100%; overflow: visible; }
+  .preview-message { margin: auto; max-width: 44ch; text-align: center; color: var(--text-mid); font-size: var(--type-lg); }
+  /* Second-level tabs wear the top bar's tab look: text, with an accent underline on the open one. */
+  .section-switch { box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+  .section-switch .q-btn {
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+  }
+  .section-switch .q-btn[aria-pressed="true"] { border-bottom-color: var(--accent); }
+  .font-option { display: inline-flex; align-items: center; gap: var(--space-md); white-space: nowrap; }
+  .font-option svg { flex: 0 0 auto; }
+  .motif-card {
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .motif-thumb { width: 84px; height: 84px; }
+  .motif-thumb svg { display: block; width: 100%; height: 100%; }
+  /* A drop zone, not Quasar's solid primary block that read as a button (audit 2026-12-10 F-025). */
+  .oracle-upload { border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--radius-md); background: var(--surface); }
+  .oracle-upload .q-uploader__header { background: var(--sunken); color: var(--text-mid); }
+  .oracle-upload .q-uploader__list:empty { display: none; }
   .path-label { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tight-slider .q-slider { min-height: 28px; }
   .warning-banner { background: var(--warn-wash); border: 1px solid var(--warn); border-radius: var(--radius-md); color: var(--warn); padding: 6px 8px; font-size: var(--type-sm); }
+  .action-banner { align-items: center; gap: var(--space-sm); width: 100%; }
   .log-viewer textarea { font-family: var(--font-mono); font-size: 11px; line-height: 1.35; }
   .q-btn { min-height: 30px; }
   .mini-metric { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 5px 7px; background: var(--surface); }
@@ -160,11 +222,13 @@ __TOKENS_PLACEHOLDER__
   .legend-dot { width: 9px; height: 9px; border-radius: var(--radius-pill); border: 1px solid var(--text); display: inline-block; flex: 0 0 auto; }
   .legend-ring { width: 15px; height: 15px; border-radius: var(--radius-pill); border: 1.5px solid var(--text); display: inline-block; flex: 0 0 auto; }
   .legend-double-ring { box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4.4px var(--text); }
-  @media (min-width: 1200px) {
+  /* Two columns down to 900px: stacked, the rail filled the whole first screen of a 1024px
+     window and pushed every workspace below the fold (audit 2026-12-10 F-003). */
+  @media (min-width: 900px) {
     body { overflow: hidden; }
     .oracle-shell { height: 100dvh; max-height: 100dvh; overflow: hidden; }
   }
-  @media (max-width: 1199px) {
+  @media (max-width: 899px) {
     .oracle-shell { height: auto; overflow: visible; }
     .workspace-grid { grid-template-columns: 1fr !important; height: auto !important; overflow: visible !important; }
     .workspace-scroll { height: auto; max-height: none; overflow: visible; padding-right: 0; }
@@ -175,6 +239,7 @@ __TOKENS_PLACEHOLDER__
   }
   @media (max-width: 760px) {
     .oracle-shell { min-width: 560px; }
+    .top-title { display: none; }
     .mobile-operator-warning { display: block; }
     .workspace-tabs { overflow-x: auto; }
   }
@@ -182,11 +247,18 @@ __TOKENS_PLACEHOLDER__
      workspace beside it -- a jog button that moves is a jog button you mis-hit. */
   .machine-rail { display: flex; flex-direction: column; gap: var(--space-sm); width: 100%; }
   .jog-pad { display: grid; gap: var(--space-xs); width: 100%; justify-items: center; }
-  .jog-pad .q-btn { width: 100%; min-width: 0; }
+  .jog-pad .q-btn { width: 100%; min-width: 0; min-height: 34px; padding: 0 2px; letter-spacing: 0; font-size: var(--type-sm); }
+  /* One line per key: HOME ALL / PEN DOWN wrapped to two and stood 58px beside 34px jog keys
+     (audit 2026-12-10 F-029). */
+  .jog-pad .q-btn .q-btn__content { flex-wrap: nowrap; white-space: nowrap; }
   /* --- components (blocks/gui/ui.py emits these; nothing else styles) --- */
   .oracle-workspace { display: flex; flex-direction: column; gap: var(--space-sm); }
-  .oracle-card-title { font-size: var(--type-md); font-weight: 700; color: var(--text); }
-  .oracle-helper { font-size: var(--type-sm); color: var(--text-mid); max-width: 65ch; }
+  /* Instructions are read, not glanced at: body size (14px; they were 12px), told from the title by
+     weight and colour. The rail keeps the small size -- its lines are status, and it has no height to
+     spare (audit 2026-12-10 F-028). */
+  .oracle-card-title { font-size: var(--type-lg); font-weight: 700; color: var(--text); }
+  .oracle-helper { font-size: var(--type-lg); color: var(--text-mid); max-width: 65ch; }
+  .machine-rail .oracle-helper, .action-banner .oracle-helper { font-size: var(--type-sm); }
   .oracle-toolbar { display: flex; align-items: center; gap: var(--space-sm); }
   .oracle-toolbar-wide { width: 100%; }
   .oracle-field { min-width: 7rem; }
@@ -222,6 +294,12 @@ __TOKENS_PLACEHOLDER__
   /* Quasar notify actions inherit the accent, which is 1.09:1 on a danger fill --
      the re-audit's F-103. Actions ride the notification's own fill, so surface text. */
   .q-notification__actions .q-btn { color: var(--surface) !important; }
+  /* Bottom toasts covered the print progress line and the PRINT buttons of the action strip
+     (audit 2026-12-10 F-015): they stack above it now, over the preview. */
+  .q-notifications__list--bottom { bottom: 56px; }
+  /* Quasar's default tooltip is light text on mid grey at 10px: 4.41:1, on the tooltips
+     that explain the stops (audit 2026-12-10 F-024). */
+  .q-tooltip { background: var(--text); color: var(--surface); font-size: var(--type-sm); }
   .oracle-micro-label {
     font-size: var(--type-xs);
     font-weight: 700;

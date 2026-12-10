@@ -30,7 +30,7 @@ def build(ctx: GuiContext) -> None:
             )
             with ui.row().classes("items-center gap-2"):
                 safe_action_button("GENERATE G-CODE", ctx.generate_dry_run)
-                primary_action_button("START TEST PRINT", ctx.start_test_print)
+                ctx.lock_while_printing(primary_action_button("START TEST PRINT", ctx.start_test_print))
             ui.separator()
             helper_text(
                 "Pen calibration: one sheet, a ladder per setting — draw feed, pen-down Z and dwell vary row "
@@ -42,7 +42,7 @@ def build(ctx: GuiContext) -> None:
             )
             with toolbar():
                 safe_action_button("GENERATE PEN CAL G-CODE", ctx.generate_pen_cal)
-                primary_action_button("PRINT PEN CAL", ctx.print_pen_cal)
+                ctx.lock_while_printing(primary_action_button("PRINT PEN CAL", ctx.print_pen_cal))
             ui.separator()
             helper_text(
                 "Z range: sweeps pen-down depth from 0 to -12mm, then checks pen-up clearance by "
@@ -50,7 +50,7 @@ def build(ctx: GuiContext) -> None:
                 "you do not mind losing."
             )
             with toolbar():
-                primary_action_button("PRINT Z RANGE", ctx.print_z_range)
+                ctx.lock_while_printing(primary_action_button("PRINT Z RANGE", ctx.print_z_range))
 
         with card("Outline trace", compact=True):
             helper_text(
@@ -59,7 +59,7 @@ def build(ctx: GuiContext) -> None:
                 "where you think it is -- before hours of plotting say otherwise."
             )
             with toolbar():
-                primary_action_button("TRACE OUTLINE", ctx.trace_outline)
+                ctx.lock_while_printing(primary_action_button("TRACE OUTLINE", ctx.trace_outline))
 
         with card("SVG test draw", compact=True):
             helper_text(
@@ -90,6 +90,9 @@ def build(ctx: GuiContext) -> None:
                 )
             file_upload("Drop an Inkscape SVG here, or click + to choose", ctx.handle_svg_upload, accept=".svg")
             with ui.row().classes("items-center gap-2"):
-                primary_action_button("START SVG PRINT", ctx.print_uploaded_svg)
+                ctx.lock_while_printing(
+                    primary_action_button("START SVG PRINT", ctx.print_uploaded_svg),
+                    ready=lambda: bool(ctx.uploaded_svg["bytes"]),  # nothing chosen, nothing to start
+                )
                 ctx.uploaded_svg_label = ui.label("No SVG selected").classes("path-label text-xs")
             helper_text("Use generated G-code first when validating layout or sampling changes.")

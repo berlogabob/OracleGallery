@@ -1,0 +1,80 @@
+url: http://127.0.0.1:8799
+name: emergency_stop_then_resume
+tags: [audit]
+---
+# Runs against the audit sandbox on :8799 (neje-draw, scratch data, fake board) -- never the live
+# GUI on 8788: these flows press machine controls. Maestro web is fixed at ~1024 px wide; the
+# scrollUntilVisible steps date from when that width stacked the layout and now pass at once.
+# A tap sent while the page is still settling only hovers the button, hence the waits and re-taps.
+# Stop a running print with EMERGENCY STOP, recover with RESUME in the banner, finish the print.
+# PRINT TEXT is disabled while a print runs, so the re-tap guard can no longer start a second one.
+- launchApp
+- extendedWaitUntil:
+    visible: ".*IDLE.*"
+    timeout: 20000
+- scrollUntilVisible: { element: "SET WORK ZERO", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: { text: "SET WORK ZERO", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "CONFIRM" }
+    commands:
+      - tapOn: { text: "SET WORK ZERO", retryTapIfNoChange: false }
+- tapOn: { text: "CONFIRM", retryTapIfNoChange: false }
+- runFlow:
+    when: { visible: "CONFIRM" }
+    commands:
+      - tapOn: { text: "CONFIRM", retryTapIfNoChange: false }
+- extendedWaitUntil:
+    visible: "Work zero set; plotter ready"
+    timeout: 15000
+- scrollUntilVisible: { element: "CREATE", direction: UP, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "CREATE"
+- scrollUntilVisible: { element: "SKETCH", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "TEXT"
+- scrollUntilVisible: { element: "PRINT TEXT", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: { text: "Text", below: "Cap height mm" }
+- inputText: "\nTHE ORACLE\nTHAT WEARS\nUS 0123456\nABCDEFGHIJ\nKLMNOPQRST\nUVWXYZ 789"
+- scrollUntilVisible: { element: "REFRESH PREVIEW", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "REFRESH PREVIEW"
+- waitForAnimationToEnd: { timeout: 4000 }
+- tapOn: { text: "PRINT TEXT", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "Printing\\.\\.\\." }
+    commands:
+      - tapOn: { text: "PRINT TEXT", retryTapIfNoChange: false }
+- scrollUntilVisible: { element: "EMERGENCY STOP", direction: UP, timeout: 15000, speed: 90 }
+- waitForAnimationToEnd: { timeout: 1000 }
+- tapOn: { text: "EMERGENCY STOP", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "Emergency stop/feed hold sent" }
+    commands:
+      - tapOn: { text: "EMERGENCY STOP", retryTapIfNoChange: false }
+- assertNotVisible: "Drawing printed.*"
+# The stop puts its own way on in the banner on the screen the operator is on.
+- extendedWaitUntil:
+    visible: "EMERGENCY STOP: the plotter is holding.*"
+    timeout: 15000
+- tapOn: { text: "RESUME", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "RESUME AFTER HOLD" }
+    commands:
+      - tapOn: { text: "RESUME", retryTapIfNoChange: false }
+- tapOn: { text: "CONFIRM", retryTapIfNoChange: false }
+- runFlow:
+    when: { visible: "CONFIRM" }
+    commands:
+      - tapOn: { text: "CONFIRM", retryTapIfNoChange: false }
+# The 'Drawing printed' toast lasts 5 s and can be gone before Maestro looks, so the end is read from
+# what stays on screen: the banner is gone, the chip is IDLE, and nothing says paused or failed.
+- extendedWaitUntil:
+    notVisible: "EMERGENCY STOP: the plotter is holding.*"
+    timeout: 150000
+- extendedWaitUntil:
+    visible: ".*IDLE.*"
+    timeout: 60000
+- assertNotVisible: "Print paused at line.*"
+- assertNotVisible: "PRINT FAILED"
