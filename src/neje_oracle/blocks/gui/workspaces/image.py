@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from nicegui import ui
+from nicegui import background_tasks, run, ui
 
 from nejedraw_common.gui_settings import GuiSettings
 
@@ -61,7 +62,7 @@ from ....blocks.patterns.ingest import DEFAULT_MODE as DEFAULT_MOTIF_MODE
 from ....blocks.patterns.ingest import CropBox, crop_image, image_to_motif_polylines, motif_svg
 from .. import ui as oracle
 from ..context import GuiContext
-from ..support import read_upload_event_payload
+from ..support import off_gil, read_upload_event_payload
 from ..ui import card, helper_text, micro_label, primary_action_button, safe_action_button
 
 # These dicts are still the workspace's working state, but the tune-once knobs are no longer
@@ -515,9 +516,20 @@ def build_sections(
             label.set_text(f"Drawing: {art_w:.0f} x {art_h:.0f} mm -- proportions locked to the picture")
 
     def refresh_preview() -> None:
-        # On the page's thread, before the render thread starts: the fields and the size line
-        # must read what render_conversion's fit_box will draw.
-        if (aspect := picture_aspect()) is not None:
+        if not _loop_running():
+            size_then_render(picture_aspect())  # headless build and tests
+            return
+        background_tasks.create(_refresh_preview())
+
+    async def _refresh_preview() -> None:
+        # The aspect needs the cropped, filtered picture: seconds on a phone photo, so it is
+        # measured off the loop (and cached for the render that follows).
+        size_then_render(await run.io_bound(picture_aspect))
+
+    def size_then_render(aspect: float | None) -> None:
+        # Before the render starts: the fields and the size line must read what
+        # render_conversion's fit_box will draw.
+        if aspect is not None:
             show_real_size(*fit_box(aspect, float(STATE["width_mm"]), float(STATE["height_mm"])))
         handle = card_handle.get("handle")
         if handle is not None:
@@ -536,9 +548,9 @@ def build_sections(
             helper_text(
                 "A single pen cannot print grey. Each mode turns tone into geometry the plotter can actually draw."
             )
-            selected_label = ui.label(
-                f"Selected: {STATE['name']}" if STATE["bytes"] else "No image selected"
-            ).classes("path-label text-xs")
+            selected_label = ui.label(f"Selected: {STATE['name']}" if STATE["bytes"] else "No image selected").classes(
+                "path-label text-xs"
+            )
 
             async def handle_upload(event: Any) -> None:
                 try:
@@ -868,7 +880,8 @@ def build_sections(
             # file would fit a box the picture no longer has.
             source = prepared_bytes()
             art_w, art_h = fit_box(image_aspect(source), float(STATE["width_mm"]), float(STATE["height_mm"]))
-            polylines = image_to_polylines(
+            polylines = off_gil(
+                image_to_polylines,
                 source,
                 mode=str(STATE["mode"]),
                 width_mm=art_w,
@@ -1015,7 +1028,8 @@ def build_sections(
             batch = files[start : start + capacity]
             if not batch:
                 raise ValueError(f"Sheet {SHEET_STATE['sheet_index']} is past the end of the folder")
-            polylines, _placed = images_to_sheet_polylines(
+            polylines, _placed = off_gil(
+                images_to_sheet_polylines,
                 [path.read_bytes() for path in batch],
                 sheet_width_mm=ctx.settings.sheet_width_mm,
                 sheet_height_mm=ctx.settings.sheet_height_mm,
@@ -1153,7 +1167,13 @@ def cropped_bytes() -> bytes:
     crop = image_crop()
     if (crop.left, crop.top, crop.width, crop.height) == (0.0, 0.0, 100.0, 100.0):
         return bytes(STATE["bytes"])
-    return crop_image(bytes(STATE["bytes"]), crop)
+    return _cropped(bytes(STATE["bytes"]), crop.left, crop.top, crop.width, crop.height)
+
+
+@lru_cache(maxsize=2)
+def _cropped(data: bytes, left: float, top: float, width: float, height: float) -> bytes:
+    # A decode and re-encode of a phone photo; every knob re-renders through it.
+    return off_gil(crop_image, data, CropBox(left=left, top=top, width=width, height=height))
 
 
 # A 25px Gaussian over a phone photo is the slowest thing on the preview path, and every
@@ -1162,7 +1182,7 @@ def cropped_bytes() -> bytes:
 # operator starts flipping between more.
 @lru_cache(maxsize=2)
 def _filtered(data: bytes) -> bytes:
-    return photo_filter(data)
+    return off_gil(photo_filter, data)
 
 
 def prepared_bytes() -> bytes:
@@ -1198,6 +1218,25 @@ def enhance_kwargs() -> dict[str, Any]:
     return {"autocontrast": bool(STATE["autocontrast"]), "normalize": False}
 
 
+def _loop_running() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+def _traced_motif() -> tuple[str, int, int] | Exception:
+    try:
+        return build_motif_svg()
+    except Exception as exc:  # noqa: BLE001
+        # Deliberately broad. Segment and skeleton caps raise ValueError and trip routinely
+        # when the crop is too wide -- a normal outcome to report. But
+        # PIL.DecompressionBombError subclasses neither ValueError nor OSError, so a narrow
+        # catch lets an oversized upload escape every handler and leaves a stale preview.
+        return exc
+
+
 def build_motif_svg() -> tuple[str, int, int]:
     """Trace the CREATE picture into a motif SVG. Returns (svg, strokes, points).
 
@@ -1206,7 +1245,8 @@ def build_motif_svg() -> tuple[str, int, int]:
     The crop is already inside prepared_bytes(), which is why no crop is passed here. Mode
     and cell stay MOTIF's, because they are answers about the 100 mm unit box.
     """
-    polylines = image_to_motif_polylines(
+    polylines = off_gil(
+        image_to_motif_polylines,
         prepared_bytes(),
         mode=str(MOTIF_STATE["mode"]),
         cell_mm=float(MOTIF_STATE["cell_mm"]),
@@ -1320,6 +1360,8 @@ def _build_motif_card(
         if preview is None:
             preview = ui.html().classes("preview-frame w-full")
 
+        motif_run = {"generation": 0}
+
         def refresh() -> None:
             # Cleared up front, never only inside the handler: whatever goes wrong
             # below, SAVE TO BANK must not be left holding the previous motif and
@@ -1330,18 +1372,26 @@ def _build_motif_card(
                 preview.update()
                 status_label.set_text("Upload a picture on IMAGE to begin")
                 return
-            try:
-                svg, strokes, points = build_motif_svg()
-            except Exception as exc:  # noqa: BLE001
-                # Deliberately broad. Segment and skeleton caps raise ValueError and trip
-                # routinely when the crop is too wide -- a normal outcome to report. But
-                # PIL.DecompressionBombError subclasses neither ValueError nor OSError, so
-                # a narrow catch lets an oversized upload escape every handler in the
-                # chain and leaves a stale preview.
+            motif_run["generation"] += 1
+            if not _loop_running():
+                show(_traced_motif())  # headless build and tests: no loop to wait on
+                return
+            status_label.set_text("Tracing...")
+            background_tasks.create(trace_in_background(motif_run["generation"]))
+
+        async def trace_in_background(generation: int) -> None:
+            # A thread that waits on a worker process: tracing on the loop froze the page.
+            outcome = await run.io_bound(_traced_motif)
+            if generation == motif_run["generation"] and outcome is not None:  # stale results dropped
+                show(outcome)
+
+        def show(outcome: tuple[str, int, int] | Exception) -> None:
+            if isinstance(outcome, Exception):
                 preview.content = ""
                 preview.update()
-                status_label.set_text(str(exc))
+                status_label.set_text(str(outcome))
                 return
+            svg, strokes, points = outcome
             MOTIF_STATE["svg"] = svg
             preview.content = svg
             preview.update()

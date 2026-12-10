@@ -24,6 +24,7 @@ import inspect
 import io
 import math
 from dataclasses import fields as dataclass_fields
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -420,13 +421,7 @@ def test_every_gui_control_survives_a_settings_round_trip(monkeypatch: pytest.Mo
     # probe would truncate and read as "did not survive" when it persisted correctly.
     numeric = {field.name: field.type for field in dataclass_fields(GuiSettings()) if field.type in ("float", "int")}
     bound = sorted(key for key in ctx.fields if key in numeric)
-    # z_up_mm / z_down_mm / z_fix_mm are still PEN_PROFILE_FIELDS (a saved profile still
-    # carries them), but they no longer have a widget of their own: they are DERIVED from
-    # the five microsecond fields by sync_z_from_pulses, so a control here would edit a
-    # number the next save overwrites. Excluded by name, not by dropping the invariant --
-    # every other profile field still needs a real control.
-    derived_pen_fields = {"z_up_mm", "z_down_mm", "z_fix_mm"}
-    assert set(PEN_PROFILE_FIELDS) - derived_pen_fields <= set(bound), "a pen profile field has no control"
+    assert set(PEN_PROFILE_FIELDS) <= set(bound), "a pen profile field has no control"
     assert len(bound) >= 25, f"only {len(bound)} controls discovered; did a workspace fail to build?"
 
     # The five Z pulse fields validate against EACH OTHER (ZPositions.problems(), via
@@ -439,6 +434,8 @@ def test_every_gui_control_survives_a_settings_round_trip(monkeypatch: pytest.Mo
 
     # Values no default equals, so "survived" cannot be confused with "never written".
     probes = {key: (7 if numeric[key] == "int" else 3.25) for key in bound}
+    # Under 10 mm/s2 the save repairs acceleration as garbage (_repair_xy_acceleration).
+    probes["xy_acceleration_mm_s2"] = 125.0
     for key, value in probes.items():
         ctx.fields[key].value = value
     ctx.pull_settings_from_fields()
@@ -1065,6 +1062,7 @@ def test_grid_section_renders_all_modes_from_the_shared_picture(monkeypatch: pyt
     ctx = _new_ctx(monkeypatch)
     grid_workspace.set_all_modes(ctx.settings)
     ctx.settings.grid_quality = "draft"
+    ctx.settings.grid_width_mm = 120.0  # the GRID pane's own size, not SETUP's Field W/H
     handles: list[oracle.RenderCard] = []
     real_render_card = oracle.render_card
     monkeypatch.setattr(oracle, "render_card", lambda *a, **k: handles.append(real_render_card(*a, **k)) or handles[-1])
@@ -1080,9 +1078,18 @@ def test_grid_section_renders_all_modes_from_the_shared_picture(monkeypatch: pyt
     try:
         image_workspace.STATE.update({"name": "swatch.png", "bytes": buffer.getvalue()})
         with ui.column():
-            section = grid_workspace.build_section(ctx)
+            lazy = grid_workspace.build_section(ctx)
+        # Tiles stay empty until the pane is opened: computing them at page build froze the GUI.
+        assert tiles and not any(svg for _, svg in tiles)
+        tiles.clear()
+        handles.clear()
+        with ui.column():
+            section = grid_workspace.build_section(ctx, eager=True)
+        assert lazy.on_show is not None
         section.refresh()
         assert "<svg" in handles[0].svg
+        assert 'width="120mm"' in handles[0].svg
+        assert ctx.drawing_mm is not None and max(ctx.drawing_mm) <= 120.0  # the rail map's footprint
         # The editor shows every cell of the grid, and each chosen cell carries its real render.
         cells = ctx.settings.grid_size**2
         assert cells >= len(MODES) > (ctx.settings.grid_size - 1) ** 2
@@ -1234,3 +1241,82 @@ def test_last_upload_survives_a_restart(tmp_path, monkeypatch) -> None:
     image_workspace._restore_last_image()
     assert image_workspace.STATE["bytes"] == b"two"
     assert image_workspace.STATE["name"] == "portrait.jpg"
+
+
+def test_a_stale_tab_does_not_overwrite_another_tabs_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tab B open since the morning saved its old Z pulses over the ones tab A had just tuned."""
+    tab_a, tab_b = _new_ctx(monkeypatch), GuiContext()
+    for ctx in (tab_a, tab_b):
+        with ui.column():
+            connection.build(ctx)
+            calibration.build_sections(ctx)
+            tests_workspace.build(ctx)
+            work.build_diagnostics(ctx)
+    assert tab_a.settings is tab_b.settings
+
+    tab_a.fields["draw_rate"].value = 2345.0
+    tab_a.pull_settings_from_fields()
+    tab_b.fields["travel_rate"].value = 4321.0  # B edits something else; its draw_rate widget is stale
+    tab_b.pull_settings_from_fields()
+
+    assert (tab_b.settings.draw_rate, tab_b.settings.travel_rate) == (2345.0, 4321.0)
+
+
+def test_a_failed_print_with_a_resume_point_offers_resume(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Recovering from a dropped link meant CHANGE PEN -> park -> DONE, or a script."""
+    import asyncio  # noqa: PLC0415
+
+    from nejedraw_common.models import ComponentState, ComponentStatus  # noqa: PLC0415
+
+    ctx = _new_ctx(monkeypatch)
+    failed = ComponentState(component="print", status=ComponentStatus.ERROR, message="Timed out waiting for ok")
+
+    async def blocking(func, *args, **kwargs):  # type: ignore[no-untyped-def]
+        return func(*args, **kwargs)
+
+    offered: list = []
+    monkeypatch.setattr(ctx, "_blocking", blocking)
+    monkeypatch.setattr(ctx.supervisor, "paused_print", lambda: {"sent": 2186, "done": 2186})
+    monkeypatch.setattr(ctx, "_failed_print_dialog", lambda reason, paused: offered.append((reason, paused["done"])))
+    monkeypatch.setattr(ctx, "notify_refusal", lambda *a, **k: offered.append("plain refusal"))
+    monkeypatch.setattr(ctx, "refresh_status", lambda: None)
+    monkeypatch.setattr(ctx, "refresh_logs", lambda: None)
+
+    with ui.column():
+        assert asyncio.run(ctx._run_print(lambda: failed)) is False
+
+    assert offered == [("Timed out waiting for ok", 2186)]
+
+
+def test_estimates_follow_the_acceleration_the_board_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The board read 135 after a reboot while the GUI kept estimating with 150."""
+    ctx = _new_ctx(monkeypatch)
+    ctx.settings.xy_acceleration_mm_s2 = 150.0
+    monkeypatch.setattr(ctx, "_save_settings", lambda: None)
+
+    ctx._adopt_board_acceleration({"x_accel": 135.0, "y_accel": 140.0, "x_travel": 255.0, "y_travel": 440.0})
+    assert ctx.settings.xy_acceleration_mm_s2 == 135.0
+
+    ctx._adopt_board_acceleration({"x_travel": 255.0})  # unreadable acceleration: keep what we have
+    assert ctx.settings.xy_acceleration_mm_s2 == 135.0
+
+
+def test_print_history_names_each_job_and_finds_its_drawing(tmp_path: Path) -> None:
+    """A failed print's reason sat in plotter.sqlite3, readable only with sqlite3."""
+    from neje_oracle.blocks.gui.workspaces.history import print_history  # noqa: PLC0415
+    from nejedraw_common.models import PlotStatus  # noqa: PLC0415
+    from nejedraw_common.store import PlotterStore  # noqa: PLC0415
+
+    (tmp_path / "uploaded_svg").mkdir()
+    (tmp_path / "uploaded_svg" / "testsvg_20261209_161359_041235_rings.svg").write_text("<svg/>", encoding="utf-8")
+    store = PlotterStore(tmp_path / "plotter.sqlite3")
+    store.record_job_status("testsvg_20261209_161359", PlotStatus.FAILED, "testsvg_20261209_161359", "Timed out")
+    store.record_job_status("testsvg_20261209_161359__from2186", PlotStatus.PRINTED, "testsvg_20261209_161359__from2186")
+    store.record_job_status("testsvg_20260101_000000", PlotStatus.PRINTED, "testsvg_20260101_000000")
+    store.record_job_status("frame_trace", PlotStatus.PRINTED, "frame_trace")
+
+    rows = print_history(tmp_path / "plotter.sqlite3", tmp_path)
+
+    assert [row.name for row in rows] == ["testsvg_20260101_000000", "041235_rings (resumed from line 2186)", "041235_rings"]
+    assert rows[2].error == "Timed out" and rows[2].svg is not None
+    assert rows[0].svg is None  # pruned from the spool: no REPRINT

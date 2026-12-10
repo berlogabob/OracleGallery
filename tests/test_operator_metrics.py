@@ -48,7 +48,8 @@ SCREENS = 3  # reached target: PRINT / CREATE / SETUP
 # The CREATE strip prints every generative source through Section.print, and VERIFY's
 # START SVG PRINT is the uploaded-file path. Folding one into ui.py would only move the
 # call out of the counted glob -- gaming the metric, not simplifying the UI.
-PRINT_ENTRY_POINTS = 2
+# SETUP > HISTORY's REPRINT is the third: a past drawing printed again (roadmap Tier 2 #7).
+PRINT_ENTRY_POINTS = 3
 WEB_SEND_BUTTONS = 0  # reached target: the browser is no longer a print client
 COST_BLOCKS = 0  # target passed: every estimator lives inside ui.render_card, zero hand-rolled cost blocks
 ESTIMATOR_IN_VIEW = 0
@@ -148,7 +149,7 @@ def test_screen_count() -> None:
 def test_python_print_entry_points() -> None:
     """Seven ways to start a plot became two: the strip, and the uploaded-SVG verify print."""
     assert _count(_PRINT_CALL, _workspace_files()) == PRINT_ENTRY_POINTS, (
-        "print entry points changed; set PRINT_ENTRY_POINTS to the measured value. Target met at 2."
+        "print entry points changed; set PRINT_ENTRY_POINTS to the measured value. Target met at 3."
     )
 
 

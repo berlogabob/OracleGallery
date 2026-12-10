@@ -12,10 +12,12 @@ state+supervisor bundle, not a DI framework.
 from __future__ import annotations
 
 import asyncio
+import copy
 import functools
 import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
@@ -24,7 +26,13 @@ from nicegui import run, ui
 
 from nejedraw_common import telemetry
 from nejedraw_common.config import ensure_dir
-from nejedraw_common.gui_settings import GUI_DEFAULTS, gui_settings_to_plotter_config, z_pulse_range
+from nejedraw_common.gui_settings import (
+    GUI_DEFAULTS,
+    WORK_ZERO_ANCHORS,
+    GuiSettings,
+    gui_settings_to_plotter_config,
+    z_pulse_range,
+)
 from nejedraw_common.models import ComponentStatus, RuntimeStatus, SystemCheckLevel, SystemMode
 from nejedraw_common.modes import mode_policy
 from nejedraw_common.origin_markers import ALL_ORIGINS
@@ -48,6 +56,7 @@ from .settings_io import (
 )
 from .support import (
     _field_or_default,
+    canvas_map_svg,
     format_progress,
     read_plotter_status,
     read_upload_event_payload,
@@ -153,6 +162,20 @@ def shared_supervisor() -> SupervisorService:
     return _SHARED_SUPERVISORS[factory]
 
 
+_SHARED_SETTINGS: dict[str, GuiSettings] = {}
+
+
+def shared_gui_settings() -> GuiSettings:
+    """One GuiSettings per process, like the supervisor: every tab reads and writes the same.
+
+    Each tab used to load its own copy and save the whole of it, so a tab open since the
+    morning wrote its stale Z pulses over ones another tab had just tuned.
+    """
+    if "settings" not in _SHARED_SETTINGS:
+        _SHARED_SETTINGS["settings"] = load_gui_settings()
+    return _SHARED_SETTINGS["settings"]
+
+
 class GuiContext:
     """Owns shared GUI state and every page-level handler."""
 
@@ -177,9 +200,12 @@ class GuiContext:
         # exhibition services. Everything Oracle-only the context reads goes through _queue().
         self.oracle = oracle
         self.supervisor = shared_supervisor()
-        self.settings = load_gui_settings()
+        self.settings = shared_gui_settings()
         if not oracle:
             self.settings.system_mode = SystemMode.TEST.value  # nothing to queue from: never require Firebase
+        # What this tab's widgets show. A pull writes only the fields whose widgets moved
+        # since then, so an untouched stale widget never overwrites another tab's change.
+        self._widget_view = asdict(self.settings)
         self.scales = load_symbol_scales()
         self.symbols = list_base_symbols()
 
@@ -224,6 +250,17 @@ class GuiContext:
         self.machine_z_label: Any = None
         self.machine_real_mm_label: Any = None
         self._machine_z: float | None = None
+        # Last MPos XY and G54 offset the board reported. WCO arrives only every few status
+        # reports, so it is kept rather than blanked between them.
+        self._machine_xy: tuple[float, float] | None = None
+        self._work_offset: tuple[float, float] | None = None
+        self.canvas_map: Any = None
+        # W x H of the strokes the active CREATE pane last rendered; drawn on the canvas map.
+        self.drawing_mm: tuple[float, float] | None = None
+        self._position_poll_busy = False
+        # SETUP › MACHINE board settings: x_accel, y_accel, x_travel, y_travel. Not GUI
+        # settings -- the board's config file is their only home.
+        self.controller_fields: dict[str, Any] = {}
 
         store = self.supervisor.runtime_store
         saved_workspace = str(store.load_json("gui_workspace", {"tab": "print"}).get("tab", "print"))
@@ -257,7 +294,17 @@ class GuiContext:
     # ---- settings persistence -------------------------------------------------
 
     def pull_settings_from_fields(self) -> None:
-        settings, fields = self.settings, self.fields
+        """Copy into the shared settings only what this tab's widgets changed."""
+        scratch = GuiSettings(**copy.deepcopy(self._widget_view))
+        self._pull_widgets_into(scratch)
+        view = asdict(scratch)
+        for key, value in view.items():
+            if value != self._widget_view.get(key):
+                setattr(self.settings, key, value)
+        self._widget_view = view
+
+    def _pull_widgets_into(self, settings: GuiSettings) -> None:
+        fields = self.fields
         settings.apply_system_mode()
         settings.layout_mode = str(fields["layout_mode"].value)
         settings.cell_diameter_mm = _field_or_default(fields, "cell_diameter_mm")
@@ -316,6 +363,9 @@ class GuiContext:
         settings.pen_down_dwell_ms = _field_or_default(fields, "pen_down_dwell_ms")
         settings.direct_svg_origin_x_mm = _field_or_default(fields, "direct_svg_origin_x_mm")
         settings.direct_svg_origin_y_mm = _field_or_default(fields, "direct_svg_origin_y_mm")
+        if "sheet_x_mm" in fields:  # SETUP › SHEET may not be built
+            settings.sheet_x_mm = _field_or_default(fields, "sheet_x_mm")
+            settings.sheet_y_mm = _field_or_default(fields, "sheet_y_mm")
         # Image workspace. Guarded like the stream pair above, and for the same reason: this
         # tab is not always built. image_quality is absent on purpose — its widget is a preset
         # index, so image.py mirrors the name straight onto settings instead.
@@ -385,6 +435,7 @@ class GuiContext:
         if self.capacity_label is not None:
             self.capacity_label.set_text(f"{layout_capacity(self.settings)} cells")
         self.update_gcode_detail_labels()
+        self.refresh_canvas_map()
         self.refresh_status()
         self.refresh_component_status()
 
@@ -495,11 +546,32 @@ class GuiContext:
         ok = state.status == ComponentStatus.STOPPED
         if ok:
             ui.notify(state.message, color="positive")
+        elif state.status == ComponentStatus.ERROR and (paused := self.supervisor.paused_print()) is not None:
+            self._failed_print_dialog(state.last_error or state.message, paused)
         else:
             self.notify_refusal(state.last_error or state.message, error=state.status == ComponentStatus.ERROR)
         self.refresh_status()
         self.refresh_logs()
         return ok
+
+    def _failed_print_dialog(self, reason: str, paused: dict[str, object]) -> None:
+        """A failed print already saved where to pick up; offer that in one press.
+
+        Recovering meant CHANGE PEN -> park -> DONE, or a script: a dropped WiFi link at 2 a.m.
+        cost the rest of the night. RESUME re-runs the full preflight (board Idle, travel).
+        """
+        line = paused.get("done", paused.get("sent"))
+        with ui.dialog().props("persistent") as dialog, card("PRINT FAILED", f"{reason.rstrip('.')}. Resume from line {line}?"):
+
+            async def resume() -> None:
+                dialog.close()
+                ui.notify(f"Resuming from line {line}...", color="info")
+                await self._run_print(self.supervisor.resume_paused_print, self.settings)
+
+            with toolbar():
+                safe_action_button("NOT NOW", dialog.close)
+                danger_action_button(f"RESUME FROM LINE {line}", resume)
+        dialog.open()
 
     async def generate_dry_run(self) -> None:
         self.pull_settings_from_fields()
@@ -634,7 +706,8 @@ class GuiContext:
                 )
                 first = False
                 ok = state.status == ComponentStatus.STOPPED
-                if not ok or not self.frame_loop or self._frame_stop:
+                # print_stop_requested: STOP PRINT pressed in another tab ends the loop too.
+                if not ok or not self.frame_loop or self._frame_stop or self.supervisor.print_stop_requested():
                     break
             if ok and (self.frame_loop or self._frame_stop):  # loop laps and a stopped lap end off home
                 home = path.with_name("frame_home.gcode")
@@ -645,6 +718,9 @@ class GuiContext:
                     label="frame home",
                     gui_settings=self.settings,
                     preflight=False,
+                    # Any own stop marks it as not resumable: without one, finishing this move
+                    # deleted the paused print's resume point. Never true: it must run after a stop.
+                    should_stop=lambda: False,
                 )
         finally:
             self._frame_task = None
@@ -1036,16 +1112,27 @@ class GuiContext:
             labels["state"].set_text(str(result.get("controller_state") or "Unknown"))
         if "mpos" in labels:
             labels["mpos"].set_text(_format_gui_tuple(result.get("machine_position")))
+        position = result.get("machine_position")
+        if isinstance(position, (list, tuple)) and len(position) >= 2:
+            self._machine_xy = (float(position[0]), float(position[1]))
+        offset = result.get("work_offset")
+        if isinstance(offset, (list, tuple)) and len(offset) >= 2:
+            self._work_offset = (float(offset[0]), float(offset[1]))
         if self.position_label is not None:
             # The position readout belongs in the persistent bar, not buried in the
             # connection details: knowing where the head is matters most while jogging,
-            # which happens from every screen.
-            position = result.get("machine_position")
-            self.position_label.set_text(
-                f"X {position[0]:.1f} · Y {position[1]:.1f}"
-                if isinstance(position, (list, tuple)) and len(position) >= 2
-                else "X — · Y —"
+            # which happens from every screen. Machine coordinates (canvas), then work zero.
+            if isinstance(position, (list, tuple)) and len(position) >= 3:
+                here = f"X {position[0]:.1f} · Y {position[1]:.1f} · Z {position[2]:.1f}"
+            else:
+                here = "X — · Y — · Z —"
+            zero = (
+                f"ZERO X {self._work_offset[0]:.1f} · Y {self._work_offset[1]:.1f}"
+                if self._work_offset is not None
+                else "ZERO —"
             )
+            self.position_label.set_text(f"{here}   {zero}")
+        self.refresh_canvas_map()
         z_position = result.get("machine_position")
         if isinstance(z_position, (list, tuple)) and len(z_position) >= 3:
             self._machine_z = float(z_position[2])
@@ -1212,6 +1299,102 @@ class GuiContext:
             ),
         )
 
+    async def poll_position(self) -> None:
+        """Keep the bar's X/Y/Z live during a print, from the stream's own status reports.
+
+        Only while printing, where the probe opens no socket. Idle, every probe is a new telnet
+        socket plus an HTTP GET; at one per 1.5 s the board panicked into its default config
+        five times on 2026-12-09. Between prints the bar updates after each jog/zero action.
+        """
+        if self._position_poll_busy or self._fluidnc_offline or not self.supervisor.is_printing():
+            return
+        self._position_poll_busy = True
+        try:
+            probe = await self._blocking(self.supervisor.probe_fluidnc, scan=False)
+        finally:
+            self._position_poll_busy = False
+        if probe is not None and probe.online:
+            self.update_fluidnc_labels(probe.to_dict())
+
+    def refresh_canvas_map(self) -> None:
+        if self.canvas_map is None:
+            return
+        plotter = self.supervisor.plotter_settings
+        self.canvas_map.set_content(
+            canvas_map_svg(
+                (plotter.machine_x_travel_mm, plotter.machine_y_travel_mm),
+                self._work_offset,
+                self._machine_xy,
+                drawing=self.drawing_mm,
+                anchor=WORK_ZERO_ANCHORS.get(self.settings.work_zero_anchor, (0.0, 0.0)),
+                width_px=180,
+            )
+        )
+
+    def sheet_corner_here(self) -> None:
+        """The pen is on the paper's top-left corner: record it as the sheet position."""
+        if self._machine_xy is None:
+            ui.notify("No pen position from the board yet", color="warning")
+            return
+        self.fields["sheet_x_mm"].set_value(round(self._machine_xy[0], 1))
+        self.fields["sheet_y_mm"].set_value(round(self._machine_xy[1], 1))
+
+    async def load_controller_settings(self) -> None:
+        try:
+            values = await self._blocking(self.supervisor.read_controller_settings)
+        except RuntimeError:  # the tab closed or the board restarted mid-read; the next page load reads again
+            return
+        if values is None:
+            notify_if_connected("Could not read acceleration / travel from the board", color="warning")
+            return
+        for name, value in values.items():
+            if name in self.controller_fields:
+                self.controller_fields[name].set_value(value)
+        self.refresh_canvas_map()
+        self._adopt_board_acceleration(values)
+
+    def _adopt_board_acceleration(self, values: dict[str, float]) -> None:
+        """Estimates must use the acceleration the board runs, not the one the GUI remembers.
+
+        2026-12-09: the board read 135 mm/s2 again while the GUI estimated with 150 -- a reboot
+        or panic brings back whatever the board's config file holds, and nothing said so.
+        """
+        board = min(values.get("x_accel", 0.0), values.get("y_accel", values.get("x_accel", 0.0)))
+        if board <= 0 or abs(board - self.settings.xy_acceleration_mm_s2) < 0.5:
+            return
+        was = self.settings.xy_acceleration_mm_s2
+        self.settings.xy_acceleration_mm_s2 = board
+        if "xy_acceleration_mm_s2" in self.fields:
+            self.fields["xy_acceleration_mm_s2"].set_value(board)
+        self._save_settings()
+        notify_if_connected(
+            f"Board runs acceleration {board:g} mm/s2, not {was:g}: estimates now use the board's value. "
+            "To change what the board runs, use WRITE TO BOARD.",
+            color="warning",
+        )
+
+    def write_controller_settings(self) -> None:
+        values = {
+            name: float(field.value) for name, field in self.controller_fields.items() if field.value not in (None, "")
+        }
+        self.confirm_action(
+            "WRITE TO BOARD",
+            f"Set {values} on the controller and save its config file. The running config is backed up "
+            "to logs/fluidnc_backup first.",
+            lambda: self._write_controller_settings(values),
+        )
+
+    async def _write_controller_settings(self, values: dict[str, float]) -> None:
+        ok, message = await self._blocking(self.supervisor.write_controller_settings, values)
+        ui.notify(message, color="positive" if ok else "negative")
+        await self.load_controller_settings()
+        if ok and "x_accel" in values:
+            # Plot-time estimates must use what the board now runs.
+            self.settings.xy_acceleration_mm_s2 = min(values["x_accel"], values.get("y_accel", values["x_accel"]))
+            if "xy_acceleration_mm_s2" in self.fields:
+                self.fields["xy_acceleration_mm_s2"].set_value(self.settings.xy_acceleration_mm_s2)
+            self._save_settings()
+
     async def jog(self, axis: str, sign: float) -> None:
         distance = sign * float(self.fields["jog_step"].value or 1)
         feed = float(self.fields["jog_feed"].value or 1000)
@@ -1273,33 +1456,10 @@ class GuiContext:
     async def jog_z_down(self) -> None:
         await self.jog_z(-1)
 
-    async def capture_z(self, field_key: str) -> None:
-        """Write the machine's reported Z into z_down_mm / z_up_mm, via the widget.
-
-        Through ctx.fields, not ctx.settings: persist_and_refresh re-reads every widget
-        and would clobber a value set on settings directly (the footgun the profile row
-        documents).
-        """
-        if self._machine_z is None:
-            await self.check_fluidnc(scan=False)
-        if self._machine_z is None:
-            ui.notify("Machine Z unknown - connect FluidNC first (CONNECT on SETUP).", color="warning")
-            return
-        control = self.fields.get(field_key)
-        if control is None:
-            ui.notify(f"No {field_key} control on this screen.", color="warning")
-            return
-        control.value = round(self._machine_z, 3)
-        self.persist_and_refresh()
-        ui.notify(f"{field_key} = {float(control.value):g} mm - SAVE AS PROFILE to keep it.", color="positive")
-
     async def capture_z_us(self, field_key: str) -> None:
         """Write the machine's reported Z into one of the five pulse fields, via pulse_for_z.
 
-        A converting sibling of capture_z rather than a branch inside it: capture_z writes
-        a millimetre straight through, this one takes the extra pulse_for_z step first, but
-        keeps the same write-the-widget-not-settings property and for the same reason --
-        commit_z_position re-reads every widget through persist_and_refresh and would
+        Writes the widget, not settings, because commit_z_position re-reads every widget through persist_and_refresh and would
         clobber a value set on settings directly.
         """
         if self._machine_z is None:

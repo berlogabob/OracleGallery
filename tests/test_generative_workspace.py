@@ -126,3 +126,11 @@ def test_stamp_lift_budget_survives_hostile_but_legal_svg() -> None:
     twice = stamp_lift_budget(once, 3)
     assert twice.count(b"data-neje-lift-budget") == 1
     assert ET.fromstring(twice).get("data-neje-lift-budget") == "3"
+
+
+def test_should_send_frame_waits_out_the_interval() -> None:
+    """Every open tab ticked every 3 s; the interval is now one shared gate."""
+    import time  # noqa: PLC0415
+
+    assert should_send_frame({"enabled": True, "busy": False, "next_at": time.monotonic() + 60}) is False
+    assert should_send_frame({"enabled": True, "busy": False, "next_at": time.monotonic() - 1}) is True

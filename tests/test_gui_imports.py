@@ -34,6 +34,7 @@ def test_gui_entrypoint_and_workspace_modules_import() -> None:
 def test_gui_context_always_boots_with_preview_mode_even_if_store_has_printing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that GuiContext always starts with preview mode, ignoring persisted printing mode."""
     from neje_oracle.blocks.gui.context import GuiContext
+    from nejedraw_common.gui_settings import GuiSettings  # noqa: PLC0415
 
     # Mock the runtime store to persist "printing" mode
     mock_store = MagicMock()
@@ -51,7 +52,7 @@ def test_gui_context_always_boots_with_preview_mode_even_if_store_has_printing(m
     monkeypatch.setattr("neje_oracle.blocks.gui.context.SupervisorService", lambda: mock_supervisor)
 
     # Mock load_gui_settings, load_symbol_scales, and list_base_symbols to avoid file I/O
-    monkeypatch.setattr("neje_oracle.blocks.gui.context.load_gui_settings", lambda: MagicMock())
+    monkeypatch.setattr("neje_oracle.blocks.gui.context.load_gui_settings", GuiSettings)
     monkeypatch.setattr("neje_oracle.blocks.gui.context.load_symbol_scales", lambda: {})
     monkeypatch.setattr("neje_oracle.blocks.gui.context.list_base_symbols", lambda: [])
 

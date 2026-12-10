@@ -20,7 +20,7 @@ from ..context import GuiContext
 from ..settings_io import load_gui_settings
 from ..ui import card, client_timer, helper_text
 
-STREAM: dict = {"enabled": False, "busy": False}
+STREAM: dict = {"enabled": False, "busy": False, "next_at": 0.0}
 _ROUTES_REGISTERED = False
 
 
@@ -30,7 +30,8 @@ def should_send_frame(stream: dict) -> bool:
     It used to also require bytes in a shared capture buffer. That buffer is gone: the
     browser no longer pushes SVG at us, so there is nothing to check but our own state.
     """
-    return bool(stream["enabled"]) and not bool(stream["busy"])
+    # next_at is process-wide like STREAM itself: two open tabs share one interval, not two.
+    return bool(stream["enabled"]) and not bool(stream["busy"]) and time.monotonic() >= stream.get("next_at", 0.0)
 
 
 async def _handle_text_fonts(request: Request) -> JSONResponse:
@@ -191,7 +192,8 @@ def build_sketch_controls(ctx: GuiContext) -> oracle.Section:
 
         client_timer(1.0, update_origin_label)
 
-        async def print_sketch(quiet: bool = False) -> None:
+        async def print_sketch(quiet: bool = False) -> bool | None:
+            """True printed, False refused or failed, None when there was no frame to print."""
             # "Capture" is gone as a concept: there is nothing to capture into. The button
             # reads the frame that is on screen right now, which is what an operator
             # pressing PRINT expects it to mean.
@@ -200,9 +202,9 @@ def build_sketch_controls(ctx: GuiContext) -> oracle.Section:
             except ValueError as exc:
                 if not quiet:
                     ui.notify(str(exc), color="warning")
-                return
+                return None
             svg_bytes = stamp_lift_budget(svg_bytes, int(getattr(ctx.settings, "lift_budget", 1024)))
-            await ctx.print_svg_payload(svg_bytes, f"generative_{time.strftime('%Y%m%d_%H%M%S')}.svg")
+            return await ctx.print_svg_payload(svg_bytes, f"generative_{time.strftime('%Y%m%d_%H%M%S')}.svg")
 
         def push_stream_state() -> None:
             seconds = max(5, float(stream_interval.value or GUI_DEFAULTS["stream_interval_seconds"]))
@@ -299,9 +301,16 @@ def build_sketch_controls(ctx: GuiContext) -> oracle.Section:
                 # quiet=True matters here: with no browser attached the pull raises, and
                 # this runs every 3 seconds forever on an unattended machine. A toast per
                 # tick would bury the log the run is judged by.
-                await print_sketch(quiet=True)  # blocks (io_bound) while plotting
+                printed = await print_sketch(quiet=True)  # blocks (io_bound) while plotting
             finally:
                 STREAM["busy"] = False
+                STREAM["next_at"] = time.monotonic() + max(5.0, float(ctx.settings.stream_interval_seconds))
+            if printed is False:
+                # A refusal (offline, Alarm, no work zero) repeats every tick, each one a
+                # preflight against the board -- the probing pattern that panicked it.
+                _apply_stream(False)
+                with contextlib.suppress(Exception):
+                    ctx.fields["stream_enabled"].set_value(False)
 
         # ponytail: line-by-line ok-wait transport (~1 line/RTT) is the throughput ceiling; set NEJE_FLUIDNC_STREAMING=char_count for char-counting GRBL streaming if frames lag
 

@@ -17,12 +17,13 @@ import contextlib
 import tempfile
 from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from nicegui import background_tasks, run, ui
 
+from nejedraw_common.pathops import order_strokes
 from plotter_core.gcode.svg_gcode import svg_to_polylines_mm
 
 from ..imaging.modes import Polylines, polylines_to_svg, travel_length_mm, travel_preview_svg
@@ -209,7 +210,7 @@ def number_control(
     key: str,
     *,
     label: str,
-    value: float,
+    value: float | None,  # None: blank until something real fills it
     default: float,
     min_value: float,
     max_value: float | None = None,
@@ -290,17 +291,18 @@ def client_timer(interval: float, callback: Callable[[], Any], *, once: bool = F
 
     A bare per-client ui.timer keeps firing after its slot is torn down: one browser
     session left 24 "The parent slot of Timer(...) has been deleted" errors in the log.
-    Binding to the client's disconnect makes that structurally impossible instead of
-    relying on every caller remembering.
+    Binding to the client's deletion makes that structurally impossible instead of
+    relying on every caller remembering. Not disconnect: since NiceGUI 3.0 that also
+    fires on a reconnect, which killed every timer of a tab after one "Connection lost".
     """
     timer = ui.timer(interval, callback, once=once)
     # No client context (headless tests, auto-index page) means the timer is bound to the
     # app rather than a client, so there is no slot for it to outlive.
     with contextlib.suppress(Exception):
-        # Swallow the argument nicegui hands disconnect handlers: Timer.cancel() takes
+        # Swallow the argument nicegui hands lifecycle handlers: Timer.cancel() takes
         # none, so passing it directly raised on every disconnect and the timer was never
         # actually cancelled. This helper had no callers until now, so nothing caught it.
-        ui.context.client.on_disconnect(lambda *_: timer.cancel())
+        ui.context.client.on_delete(lambda *_: timer.cancel())
     return timer
 
 
@@ -444,10 +446,27 @@ def render_card(
         # collapse into a single re-run with the latest values.
         pending = {"busy": False, "dirty": False}
 
+        def show_footprint(polylines: Any) -> None:
+            # shortcut: the last render of any pane wins; panes render on edit, so that is the one on screen.
+            points = [point for line in polylines or [] for point in line]
+            ctx.drawing_mm = (
+                (
+                    max(x for x, _ in points) - min(x for x, _ in points),
+                    max(y for _, y in points) - min(y for _, y in points),
+                )
+                if points
+                else None
+            )
+            if hasattr(ctx, "refresh_canvas_map"):
+                ctx.refresh_canvas_map()
+
         def compute() -> tuple[Render, str, str, str] | Exception:
             """Everything slow, nothing that touches the page. Safe to run off the loop."""
             try:
                 result = render()
+                # Near the order the print draws in (svg_gcode orders again from work zero), so the
+                # travel lines and the travel figure show the real pen-up path.
+                result = replace(result, polylines=order_strokes(result.polylines))
                 svg = polylines_to_svg(
                     result.polylines,
                     width_mm=result.width_mm,
@@ -473,6 +492,7 @@ def render_card(
             return result, svg, shown, text + (cost_suffix(result) if cost_suffix else "")
 
         def apply(outcome: tuple[Render, str, str, str] | Exception) -> None:
+            show_footprint(None if isinstance(outcome, Exception) else outcome[0].polylines)
             if isinstance(outcome, Exception):
                 handle.svg = ""
                 if on_render is not None:
