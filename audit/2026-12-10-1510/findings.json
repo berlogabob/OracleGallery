@@ -1,0 +1,723 @@
+{
+ "app": "NejeDraw neje-draw (GUI without the Oracle queue)",
+ "platform": "web",
+ "device": "headless Chrome 1280x800 via CDP; Maestro web ~1024x625 for flows; audit sandbox :8799 with a fake FluidNC board",
+ "date": "2026-12-10",
+ "commit": "beb29e8",
+ "screens_audited": 129,
+ "baseline_run": "audit/2026-08-16-1200 (Oracle operator GUI; compared by hand on shared screens)",
+ "verdict": "READY WITH FIXES",
+ "task_success_rate": "4/6 (67%)",
+ "flows": [
+  {
+   "name": "navigate_workspaces",
+   "passed": true,
+   "duration_s": 47,
+   "steps": 5,
+   "yaml": ".maestro/audit_crawl.yaml"
+  },
+  {
+   "name": "first_launch_to_first_print",
+   "passed": true,
+   "duration_s": 58,
+   "steps": 8,
+   "yaml": ".maestro/flow_first_print.yaml"
+  },
+  {
+   "name": "blocked_print_then_recover",
+   "passed": true,
+   "duration_s": 76,
+   "steps": 11,
+   "yaml": ".maestro/flow_blocked_print_recovery.yaml"
+  },
+  {
+   "name": "change_sheet_width_and_reload",
+   "passed": false,
+   "duration_s": 46,
+   "steps": 7,
+   "yaml": ".maestro/flow_settings_persist.yaml"
+  },
+  {
+   "name": "emergency_stop_then_resume",
+   "passed": false,
+   "duration_s": 241,
+   "steps": 20,
+   "yaml": ".maestro/flow_emergency_stop_recovery.yaml"
+  },
+  {
+   "name": "delete_motif_asks_first",
+   "passed": true,
+   "duration_s": 40,
+   "steps": 5,
+   "yaml": ".maestro/flow_delete_confirmation.yaml"
+  }
+ ],
+ "trend": [
+  {
+   "criterion": "H5",
+   "screen": "SETUP/VERIFY, CREATE/IMAGE, CREATE/MOTIF",
+   "previous_severity": 3,
+   "status": "open",
+   "note": "print buttons enabled with nothing to print; now severity 2"
+  },
+  {
+   "criterion": "H1",
+   "screen": "All views (top-anchored offline toast)",
+   "previous_severity": 3,
+   "status": "open",
+   "note": "offline toast still overlaps STOP PRINT and the banner; now severity 2 (DS-FDBK-1)"
+  },
+  {
+   "criterion": "DS-A11Y-1",
+   "screen": "All views (offline toast DISMISS action)",
+   "previous_severity": 3,
+   "status": "fixed",
+   "note": "no contrast failure measured on the offline toast"
+  },
+  {
+   "criterion": "H1",
+   "screen": "Left rail Manual motion (all views) + top-bar ",
+   "previous_severity": 2,
+   "status": "open",
+   "note": "'Not ready' still gives no reason (ST-ERROR, refused prints)"
+  },
+  {
+   "criterion": "LAW-HICK-1",
+   "screen": "PRINT + SETUP/MACHINE (stop family)",
+   "previous_severity": 2,
+   "status": "not applicable",
+   "note": "START / STOP SYSTEM are Oracle-only"
+  },
+  {
+   "criterion": "LAW-FITTS-2",
+   "screen": "All views (persistent top bar)",
+   "previous_severity": 2,
+   "status": "open",
+   "note": "red still shared by routine actions (DS-BTN-1)"
+  },
+  {
+   "criterion": "H9",
+   "screen": "All views (offline toast) + SETUP/MACHINE",
+   "previous_severity": 2,
+   "status": "open",
+   "note": "raw '[Errno 61]' text; now severity 3 for the offline emergency stop"
+  },
+  {
+   "criterion": "H4",
+   "screen": "SETUP/PEN, SETUP/ADVANCED, SETUP/SHEET, CREATE",
+   "previous_severity": 2,
+   "status": "open",
+   "note": "comma decimals (DS-FORM-1)"
+  },
+  {
+   "criterion": "H6",
+   "screen": "CREATE/SHEET — Image folder input",
+   "previous_severity": 2,
+   "status": "not re-checked",
+   "note": ""
+  },
+  {
+   "criterion": "H1",
+   "screen": "CREATE/TEXT — preview render",
+   "previous_severity": 2,
+   "status": "open",
+   "note": "preview still pinned top-left"
+  },
+  {
+   "criterion": "H2",
+   "screen": "CREATE/TEXT — Font selector",
+   "previous_severity": 2,
+   "status": "open",
+   "note": "font file names"
+  },
+  {
+   "criterion": "VD-COL-2",
+   "screen": "Left rail (all views)",
+   "previous_severity": 2,
+   "status": "not re-checked",
+   "note": ""
+  },
+  {
+   "criterion": "VD-TYPE-1",
+   "screen": "SETUP/PEN, SETUP/VERIFY, CREATE/MOTIF",
+   "previous_severity": 2,
+   "status": "open",
+   "note": "12 px procedure text; now severity 1"
+  },
+  {
+   "criterion": "DS-BTN-1",
+   "screen": "Left rail SET WORK ZERO (all views)",
+   "previous_severity": 2,
+   "status": "improved",
+   "note": "red outline instead of a filled red button; still red"
+  },
+  {
+   "criterion": "ST-EMPTY",
+   "screen": "CREATE/SHEET — preview status",
+   "previous_severity": 1,
+   "status": "open",
+   "note": "blank previews"
+  },
+  {
+   "criterion": "H2",
+   "screen": "CREATE/IMAGE — Quality slider",
+   "previous_severity": 1,
+   "status": "not re-checked",
+   "note": ""
+  },
+  {
+   "criterion": "H2",
+   "screen": "SETUP/SHEET + SETUP/VERIFY numeric fields",
+   "previous_severity": 1,
+   "status": "not re-checked",
+   "note": ""
+  },
+  {
+   "criterion": "FLOW-2",
+   "screen": "CREATE tabs",
+   "previous_severity": 1,
+   "status": "not re-checked",
+   "note": ""
+  },
+  {
+   "criterion": "LAW-MILLER-1",
+   "screen": "CREATE/MOTIF",
+   "previous_severity": 1,
+   "status": "open",
+   "note": "now recorded for the rail (26 controls)"
+  },
+  {
+   "criterion": "IXD-VIS",
+   "screen": "All views (top-bar state chip)",
+   "previous_severity": 1,
+   "status": "worse",
+   "note": "severity 1 -> 3: first run that printed, and the chip misreports every print state"
+  },
+  {
+   "criterion": "IXD-TOL",
+   "screen": "All views (persistent top bar)",
+   "previous_severity": 1,
+   "status": "not applicable",
+   "note": "'Require Firebase' is Oracle-only"
+  },
+  {
+   "criterion": "H2",
+   "screen": "PRINT — Queue card",
+   "previous_severity": 1,
+   "status": "not applicable",
+   "note": "queue card is Oracle-only"
+  },
+  {
+   "criterion": "VD-GES-1",
+   "screen": "SETUP/ADVANCED — Filters/markers rows",
+   "previous_severity": 1,
+   "status": "not re-checked",
+   "note": ""
+  },
+  {
+   "criterion": "VD-HIER-2",
+   "screen": "Left rail + CREATE/MOTIF + SETUP/PEN",
+   "previous_severity": 1,
+   "status": "open",
+   "note": "3 px near-misses"
+  },
+  {
+   "criterion": "DS-COL-1",
+   "screen": "CREATE/TEXTURE — editor toolbar",
+   "previous_severity": 1,
+   "status": "not re-checked",
+   "note": ""
+  }
+ ],
+ "dropped_agent_findings": [
+  "Low contrast on rail buttons, tabs and help text (1.5-3.8:1), reported by three agents from measure.py's screenshot estimates: the computed styles give no failure there. The only real contrast failures are the cyan toast and the tooltips.",
+  "'Success toast is white on pale green and unreadable': computed 6.51:1 (white on rgb(30,107,60)); the screenshot caught it mid-fade.",
+  "'The TEXT preview is stale': the value has two lines and the field shows one. Kept as a field/preview finding.",
+  "'Nothing to print yet. 2' as a text defect: the 2 is Quasar's repeat counter.",
+  "'Settings do not persist': Draw mm/min = 1234 was kept after a reload in the crawl (setup_pen_after_reload). The failed Maestro flow is listed under open questions.",
+  "'The print never resumes after a pen change' as severity 4: seen on the fake board only; the plotter's own log shows two resumed prints on 2026-12-09. Kept at severity 2."
+ ],
+ "findings": [
+  {
+   "id": "F-001",
+   "criterion": "H1",
+   "screen": "top bar state chip (all screens)",
+   "severity": 3,
+   "evidence": "The chip does not show the machine's state. After a finished print it reads 'OPERATOR PAUSED' and stays so (print_finished_toast: toast 'Uploaded SVG printed' next to a paused chip; same on idle_stop_print, penchange_final, estop_final). The text is the Oracle print-queue status (support.py:112, state.status.value), a queue neje-draw has no control for. During a print it reads '✕ PRINTING' in the grey offline style, because _STATE_MARKS (context.py:1075) has no entry for 'printing' and falls through to the offline glyph. After EMERGENCY STOP it kept '✕ PRINTING' for the 25 s observed while the board reported Hold (estop_1s, estop_machine_resume_done).",
+   "screenshot": "screens/print_finished_toast.png",
+   "measurement": "crawl_log.json chip field: 'OPERATOR PAUSED' on every capture after the first print; '✕ PRINTING' on all printing_* and estop_* captures",
+   "recommendation": "In neje-draw derive the chip from the board state plus 'a print is streaming': IDLE / PRINTING (▶, run style) / HOLD / ALARM / OFFLINE. Add 'print' to _STATE_MARKS. Keep OPERATOR PAUSED for a print that can be resumed, and say the line.",
+   "checked_by": "code",
+   "status": "fixed 2026-12-10",
+   "fix": "neje-draw chip is built from the board state and the print (support.draw_chip_text); 'printing' has its own mark. Sandbox: IDLE -> PRINTING -> PAUSED AT LINE 143 -> PRINTING -> IDLE; HOLD 2 s after an emergency stop."
+  },
+  {
+   "id": "F-002",
+   "criterion": "H5",
+   "screen": "CREATE print buttons + CHANGE PEN during a print",
+   "severity": 3,
+   "evidence": "Pressing PRINT TEXT while a print runs is refused ('A print is already running; stop it first'), but the refused call clears the GUI's print-running flag in its finally block (context.py:535-540) while the first print is still streaming. CHANGE PEN then takes the not-printing branch (context.py:1581) and only shows 'FluidNC is streaming a print; this waits until the print stops' -- no park, no dialog, for the rest of that print. Without the second press the same button parks and opens the dialog (penchange_dialog). Print buttons stay enabled during a print, so the press is easy to make; the Maestro flow made it by accident.",
+   "screenshot": "screens/printing_change_pen_after_refused_9s.png",
+   "measurement": "printing_running_5s hierarchy: PRINT TEXT enabled=true during the print; A/B across two crawl phases",
+   "recommendation": "Clear the flag only in the call that started the stream, or ask the supervisor whether a stream is active. Disable the print buttons while a print runs.",
+   "checked_by": "code",
+   "status": "fixed 2026-12-10",
+   "fix": "only the call that set the print-running flag clears it; SVG and calibration prints go through the same runner (context._run_print). Sandbox: second PRINT TEXT refused, CHANGE PEN then parked and opened the dialog."
+  },
+  {
+   "id": "F-003",
+   "criterion": "VD-RESP-1",
+   "screen": "all screens below 1200 px wide (narrow_1024_*, narrow_768_*)",
+   "severity": 3,
+   "evidence": "Below the 1200 px breakpoint (styles.py:163) the page scrolls as a whole and the top bar scrolls away with it: with the workspace in view there is no EMERGENCY STOP, STOP PRINT or state chip on screen (narrow_1024_create_bottom, flow_estop_resume_not_finished). The machine rail takes the full width and the whole first screen, so the workspace starts below the fold. At 768 px EMERGENCY STOP is cut off at the right edge ('EMERGEN / STOP') and STOP PRINT / CHANGE PEN wrap to two lines. Maestro's 1024 px window needed a scroll before every tap.",
+   "screenshot": "screens/narrow_768_create.png",
+   "measurement": "page content 1121 px vs 768 px visible at 1024x768; EMERGENCY STOP absent from narrow_1024_create_bottom hierarchy",
+   "recommendation": "Pin the top bar (position: sticky) at every width and stop its buttons wrapping or shrinking. Below 1200 px collapse the rail behind a button, workspace first.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "top bar is sticky and its buttons no longer wrap or shrink; two columns kept down to 900 px (was 1200). Sandbox at 1024x768, 900x700, 768x1024: EMERGENCY STOP fully visible, also with the page scrolled."
+  },
+  {
+   "id": "F-004",
+   "criterion": "ST-ERROR",
+   "screen": "EMERGENCY STOP during a print and the way back",
+   "severity": 3,
+   "evidence": "After EMERGENCY STOP nothing on screen settles into a stopped state, and the way back differs from run to run. Crawl: toast 'Emergency stop/feed hold sent', chip still '✕ PRINTING', no PRINT FAILED dialog in 25 s; SETUP > MACHINE > RESUME then let the print finish. Maestro run: the PRINT FAILED dialog did appear; after NOT NOW, SETUP > MACHINE > RESUME > CONFIRM the print never finished in 120 s and the board sat Idle (flow_estop_resume_not_finished). The button's tooltip sends the operator to SETUP > MACHINE either way. Once the failure dialog has been dismissed, the only way to continue from the stopped line is CHANGE PEN > DONE. The red toast also covers the progress line.",
+   "screenshot": "screens/estop_1s.png",
+   "measurement": "flows-results.json: emergency_stop_then_resume failed (241 s); that run pressed PRINT TEXT and EMERGENCY STOP twice. Fake board: which outcome a real board gives is not established",
+   "recommendation": "One stopped state after an emergency stop: chip HOLD, a banner 'Stopped at line N' with RESUME and CANCEL PRINT on the screen the operator is on. Make the tooltip name that banner. Check both outcomes once on the plotter.",
+   "checked_by": "fake-board",
+   "status": "fixed 2026-12-10, plotter run owed",
+   "fix": "After an emergency stop the chip reads HOLD and a banner on every screen says the plotter is holding mid-print, with RESUME (confirm, then the print continues and finishes). After STOP PRINT or a failed print the same banner reads 'Print paused at line N of M' with RESUME FROM LINE N and CANCEL PRINT. The e-stop tooltip names the banner. Checked in the audit sandbox (fake board) by screenshot and DOM state. Both outcomes still have to be run once on the plotter. An emergency stop that lands in the last buffered moves (everything sent, motion not finished) used to end in PRINT FAILED with the moves still queued on the board; the stream now waits out that Hold like a mid-print one (transport._wait_until_idle; tests test_send_waits_out_a_hold_after_final_ack and ..._ends_in_alarm). After the print ends the chip returns to IDLE instead of keeping the last polled HOLD. Sandbox, e-stop 3 s into a short print: HOLD + banner, RESUME, confirm, 'Drawing printed', chip IDLE. The PRINT FAILED dialog's RESUME FROM LINE N is a primary button, not red."
+  },
+  {
+   "id": "F-005",
+   "criterion": "H9",
+   "screen": "EMERGENCY STOP and other machine actions while offline",
+   "severity": 3,
+   "evidence": "With the board unreachable, EMERGENCY STOP answers with the toast '[Errno 61] Connection refused' and nothing else: it does not say the stop was not delivered or what to do. Jog and SET WORK ZERO give 'Jog X 1mm F1000: [Errno 61] Connection refused'; PRINT gives 'Resolve system check before PRINT SVG: fluidnc: FluidNC Telnet offline: 127.0.0.1:23; HTTP offline ([Errno 61] Connection refused)'.",
+   "screenshot": "screens/offline_estop.png",
+   "measurement": "crawl_log.json notify on offline_estop, offline_jog, offline_set_work_zero, offline_print_text",
+   "recommendation": "Emergency stop offline: 'Stop NOT sent -- the plotter is unreachable. Cut its power if it is moving.' Other actions: 'Plotter not reachable; nothing was sent', detail behind a disclosure.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "offline emergency stop says 'EMERGENCY STOP NOT SENT ... Cut its power if it is moving'; the rail no longer says 'sent'; socket errors get a plain explanation (FLUIDNC_ERROR_HELP)."
+  },
+  {
+   "id": "F-006",
+   "criterion": "H9",
+   "screen": "CHANGE PEN > DONE (resume after a pen change or a stop)",
+   "severity": 2,
+   "evidence": "On the fake board, DONE answered 'Resolve system check before RESUME: fluidnc: ... state Run ...; controller must be Idle for real print' and the print did not resume (penchange_done_4s, stopped_done_4s, three attempts). The code sends the pen-up move and checks for Idle straight after, with no wait in between (context.py:1609-1612, machine.py:650). On the plotter this has not been seen: logs/oracle_supervisor.log has two prints finished 'from line' on 2026-12-09 and no such refusal, so the fake board's timing is the likely cause. What is certain is the message: controller wording, no retry button, and the dialog's promise 'The print resumes from line N' already gone.",
+   "screenshot": "screens/penchange_done_4s.png",
+   "measurement": "crawl_log.json: completion message seen False on penchange_final and stopped_resume_final",
+   "recommendation": "Wait for Idle (bounded) between pen-up and the resume check. On refusal keep the dialog open with 'The plotter is still moving -- press DONE again'.",
+   "checked_by": "fake-board",
+   "status": "fixed 2026-12-10",
+   "fix": "resume sends a 10 ms dwell first, which acks only when queued motion has finished (machine.resume_paused_print). Sandbox: DONE resumed and the print finished. NOT verified on the plotter."
+  },
+  {
+   "id": "F-007",
+   "criterion": "IXD-FEED",
+   "screen": "STOP PRINT / CHANGE PEN with nothing printing",
+   "severity": 2,
+   "evidence": "STOP PRINT with no print says 'Stop requested; draining the last moves, then pen up' and turns the chip to OPERATOR PAUSED. CHANGE PEN with no print parks the head and opens a dialog saying 'No paused print to resume'. Both buttons are always enabled. The STOP PRINT tooltip says 'Pauses the current print'.",
+   "screenshot": "screens/idle_stop_print.png",
+   "measurement": "crawl_log.json notify/chip on idle_stop_print, idle_change_pen_dialog",
+   "recommendation": "Disable both when nothing is printing or paused, or answer 'Nothing is printing' and change no state. Make label and tooltip agree (PAUSE PRINT or STOP PRINT).",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "STOP PRINT with nothing printing answers 'Nothing is printing.' and changes no state. CHANGE PEN with nothing printing still parks the head (a pen can be changed between prints) but its dialog no longer talks about a paused print and offers only DONE. The STOP PRINT tooltip now describes what it does. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-008",
+   "criterion": "ST-ERROR",
+   "screen": "CREATE > TEXT, text wider than the sheet",
+   "severity": 2,
+   "evidence": "The preview goes blank and the reason is a grey 12 px helper line, 'SVG extends to 641.6mm which exceeds the 255.0mm width limit'. PRINT TEXT stays enabled and answers 'Nothing to print yet.', which contradicts the text on screen.",
+   "screenshot": "screens/create_text_too_wide.png",
+   "measurement": "helper line 12 px, rgb(92,97,103): styled as help, not as an error",
+   "recommendation": "Error-styled message by the field: 'Text is 642 mm wide, the sheet is 255 mm. Lower the cap height or add line breaks.' Same sentence on PRINT TEXT.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "A drawing wider or taller than the sheet says so in the middle of the preview and beside the fields: 'The drawing is 2691 mm wide; the sheet is 255 mm. Lower the cap height or add line breaks.' PRINT and TRACE FRAME are disabled while it stands. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-009",
+   "criterion": "H5",
+   "screen": "CREATE > TEXT > Cap height mm",
+   "severity": 2,
+   "evidence": "Typing -5 or 'abc' silently turns the value into 1. No message; the preview shrinks to about 22 px wide and PRINT TEXT stays enabled.",
+   "screenshot": "screens/create_text_invalid_height.png",
+   "measurement": "preview svg about 22x8 px in a 685x665 px frame",
+   "recommendation": "Mark the field invalid with its range and keep the last valid value and preview.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "Cap height outside 1 to 200 mm marks the field in red with the range; the value is no longer clamped to 1 and the preview keeps the last valid height. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-010",
+   "criterion": "ST-ERROR",
+   "screen": "PRINT TEXT / TRACE FRAME before work zero; rail readiness line",
+   "severity": 2,
+   "evidence": "A refused print first shows the progress toast 'Printing SVG...' and then the refusal, so both are on screen at once. The refusal names another command than the button pressed ('Set work zero before PRINT SVG' for PRINT TEXT, '... PRINT SHEET' for TRACE FRAME) and does not point at SET WORK ZERO. Before that, the rail only says 'Not ready', with no reason, while the print buttons look ready.",
+   "screenshot": "screens/create_text_print_blocked_zero.png",
+   "measurement": "crawl_log.json notify on create_text_print_blocked_zero, create_text_trace_frame_blocked",
+   "recommendation": "Run the checks before the progress toast. One message: 'Set work zero first (left rail)', named after the pressed button. Rail line: 'Not ready: set work zero'.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "A refused print removes its 'Printing...' toast. The refusal reads 'Set work zero first: SET WORK ZERO in the left rail, then press the button again' for every print button. The rail says 'Not ready: set work zero' (or 'plotter offline'). Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-011",
+   "criterion": "H2",
+   "screen": "messages and SETUP > MACHINE panel",
+   "severity": 2,
+   "evidence": "Developer wording reaches the operator: 'Uploaded SVG printed: TEXT ZZBVFNTL' for a text print, 'jog blocked while plotter is printing', 'Resolve system check before ...: fluidnc: ...'. SETUP > MACHINE shows 'MACHINE MODE [GC:G0 G54 G17 G21 G90 G94 M5 M...' (truncated G-code state), a 'BROWSER UI offline' tile while the chip says IDLE, a status line cut off with an ellipsis, and UNLOCK / RESUME enabled when there is no alarm or hold.",
+   "screenshot": "screens/setup_machine.png",
+   "measurement": null,
+   "recommendation": "Name prints by what the operator made ('Text printed'). Replace the modal-state string with a plain state; wrap the status line; enable UNLOCK / RESUME only in Alarm / Hold.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10",
+   "fix": "Messages: 'Drawing printed: ...', 'A print is running: jog waits until it ends or is stopped', 'Not started: <reason> (<check> check)'. Confirm dialogs describe what the machine will do instead of the G-code sent. SETUP > MACHINE: MACHINE MODE reads 'mm, absolute moves'; the status line wraps; UNLOCK is live only in Alarm, RESUME only in Hold or Door (both stay live while the state is unknown), and a failed jog or homing now re-reads the board so that state is current. The 'BROWSER UI offline' tile was a sandbox artefact (the fake board has no web UI) and is unchanged. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-012",
+   "criterion": "H2",
+   "screen": "CREATE/TEXT — Font selector",
+   "severity": 2,
+   "evidence": "The font menu lists file identifiers: zzBVFNTL, zzBVFONT, zzCDM_NC ... The operator cannot tell fonts apart without trying each.",
+   "screenshot": "screens/create_text_font_menu.png",
+   "measurement": null,
+   "recommendation": "Readable names, or each entry drawn in its own font.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10",
+   "fix": "The font menu shows each font's name without the 'zz' file prefix beside 'Abc 123' drawn in that font. The SHX files carry no readable name of their own. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-013",
+   "criterion": "H1",
+   "screen": "CREATE/TEXT — preview render and Text field",
+   "severity": 2,
+   "evidence": "The preview is drawn at its natural size in the top-left corner of the canvas (about 227x98 px in a 685x665 px frame), with the left stroke of the first letters cut off and no sheet outline, so neither size nor position on the sheet can be judged. The Text field shows one line of a two-line value at rest ('NEJE' while the value is NEJE / ORACLE), and when focused its label is printed over the first line (create_text_invalid_height).",
+   "screenshot": "screens/create_text.png",
+   "measurement": "preview svg bounds [239,81][466,179]; styles.py:149 sets width/height auto on the preview svg",
+   "recommendation": "Fit the preview to the canvas and draw the sheet rectangle. Let the Text field show all its lines.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "The CREATE preview is fitted to the pane with room for edge strokes. The Text field has five fixed rows, so it no longer comes up one line high with its label over the text. Not done: a sheet rectangle in the preview; where the drawing lands on the sheet stays in the rail's canvas map. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-014",
+   "criterion": "DS-COL-1",
+   "screen": "progress toasts (44 screens)",
+   "severity": 2,
+   "evidence": "Progress toasts ('Printing SVG...', 'Checking FluidNC...', 'Sending jog X...') use Quasar's default cyan with white text: 1.91:1 against a 4.5:1 minimum. The colour is not in tokens.py.",
+   "screenshot": "screens/printing_running_5s.png",
+   "measurement": "measurements.json dom.wcag_contrast_failures: rgb(255,255,255) on rgb(49,204,236), 14 px, ratio 1.91, on 44 screens",
+   "recommendation": "Route ui.notify(color='info') through one helper with a token colour (ACCENT or neutral dark, white text).",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "Quasar's info colour set to the accent token (service.py ui.colors). Measured: white on rgb(47,90,143)."
+  },
+  {
+   "id": "F-015",
+   "criterion": "DS-FDBK-1",
+   "screen": "toast placement (bottom centre; offline toast at top)",
+   "severity": 2,
+   "evidence": "Bottom-centre toasts cover the print progress line and ETA (estop_1s, printing_running_5s). The offline toast at the top overlaps STOP PRINT (toast DISMISS at x 861-950, button at x 879-976) and part of the offline banner. Refusal toasts stay until OK is pressed and follow the operator across screens.",
+   "screenshot": "screens/estop_1s.png",
+   "measurement": "offline_cold_start hierarchy bounds: DISMISS [861,22][950,54], STOP PRINT [879,3][976,36]",
+   "recommendation": "Give toasts a corner that holds no controls or progress. Close a refusal toast when the operator leaves the screen it belongs to.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "Bottom toasts stack above the action strip, so they no longer cover the progress line or the PRINT buttons. The offline toast moved from the top (where it sat on STOP PRINT) to the same place. Refusal toasts close when the operator changes workspace. Checked in the audit sandbox (fake board) by screenshot and DOM state. The workspace-change dismissal has no screenshot."
+  },
+  {
+   "id": "F-016",
+   "criterion": "DS-BTN-1",
+   "screen": "red buttons (rail, dialogs, SETUP > MACHINE, pen change)",
+   "severity": 2,
+   "evidence": "Red is the colour of EMERGENCY STOP and also of SET WORK ZERO (red outline, always on screen), the CONFIRM in its dialog, WRITE TO BOARD, RESTART BOARD, RESET / ABORT and DONE in the pen-change dialog (the normal way forward). DELETE is solid red on SETUP > PEN and a grey ghost button in CREATE > MOTIF.",
+   "screenshot": "screens/setup_machine.png",
+   "measurement": null,
+   "recommendation": "Solid red for EMERGENCY STOP and real destructive confirms only; one DELETE variant; DONE as a primary button.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10",
+   "fix": "Filled red is now only EMERGENCY STOP and the Confirm of a destructive dialog. SET WORK ZERO and DONE are primary buttons; routine confirms (work zero, homing, unlock, resume, calibration prints) are primary; RESTART BOARD, RESET / ABORT, WRITE TO BOARD and all three DELETE buttons are red-outlined. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-017",
+   "criterion": "NAV-1",
+   "screen": "machine rail, CREATE and SETUP > MACHINE during a print",
+   "severity": 2,
+   "evidence": "While a print runs no control is disabled: jog, HOME, PEN, SET WORK ZERO, CONNECT and the print buttons all look and are enabled. Each is refused only after the press, by a toast ('jog blocked while plotter is printing'). CONNECT during a print still probes the board ('Checking FluidNC... state Run').",
+   "screenshot": "screens/printing_jog_attempt.png",
+   "measurement": "printing_running_5s hierarchy: X+, SET WORK ZERO, TRACE FRAME, PRINT TEXT all enabled=true",
+   "recommendation": "Disable what cannot run during a print, with the reason in a tooltip. Skip the probe when a stream is active.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "During a print jog, zero, HOME, PEN, SET WORK ZERO, the print buttons, CONNECT, SCAN LAN, READ FROM BOARD and WRITE TO BOARD are disabled, from the press, in every open tab; the rail says 'Locked while the plotter is printing. STOP PRINT first.' The connection check and the settings read are skipped while any print streams. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-018",
+   "criterion": "IXD-PRED",
+   "screen": "after STOP PRINT; CHANGE PEN dialog",
+   "severity": 2,
+   "evidence": "After STOP PRINT the only sign of a resumable print is the chip; CREATE shows no 'paused at line 560 of 1196' and no resume or cancel. Resuming lives inside CHANGE PEN: its dialog says 'The print resumes from line 560' and DONE restarts the print, a side effect of a pen-swap dialog.",
+   "screenshot": "screens/stopped_change_pen_dialog.png",
+   "measurement": "crawl_log.json dialog text on stopped_change_pen_dialog; no banner on stopped_create_text",
+   "recommendation": "A banner on the workspace after a stop: 'Paused at line 560 of 1196 -- RESUME / CANCEL PRINT'. Keep CHANGE PEN for the pen.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "See F-004: the paused banner with RESUME FROM LINE N and CANCEL PRINT (confirmed, forgets the resume point). CHANGE PEN still resumes a print it paused itself. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-019",
+   "criterion": "H5",
+   "screen": "SETUP > MACHINE > WRITE TO BOARD with nothing changed",
+   "severity": 2,
+   "evidence": "The confirmation reads 'Set {} on the controller and save its config file...': an empty Python dict as the list of changes, and a config write is still offered.",
+   "screenshot": "screens/machine_write_to_board_dialog.png",
+   "measurement": "crawl_log.json dialog text on machine_write_to_board_dialog; context.py:1382",
+   "recommendation": "With no changes, say so and do not offer the write. Otherwise list them as 'X accel 500 -> 800'.",
+   "checked_by": "code",
+   "status": "fixed 2026-12-10",
+   "fix": "WRITE TO BOARD with nothing read or nothing changed says so and offers no write; otherwise the dialog lists only the changed values as 'x accel 150 -> 200' and writes only those. Unit test."
+  },
+  {
+   "id": "F-020",
+   "criterion": "ST-ERROR",
+   "screen": "SETUP > MACHINE > CONNECT / READ FROM BOARD while offline",
+   "severity": 2,
+   "evidence": "CONNECT and READ FROM BOARD show 'Checking FluidNC...' and then nothing new: 7 s later no result toast, no retry, the same truncated status line as before. READ FROM BOARD leaves its four fields empty without a word. (SCAN LAN behaved the same, but the audit sandbox stubs LAN discovery, so that part is not evidence.)",
+   "screenshot": "screens/offline_connect_7s.png",
+   "measurement": "crawl_log.json notify empty on offline_connect_7s, offline_read_from_board_7s",
+   "recommendation": "End every attempt with a result line: 'No plotter at <address> (timed out)' and a RETRY.",
+   "checked_by": "fake-board",
+   "status": "fixed 2026-12-10",
+   "fix": "A pressed CONNECT or SCAN LAN always ends in a result, also on repeated presses while offline. READ FROM BOARD offline says 'The plotter did not answer, so nothing was read...' (the message existed but was unreachable). Checked in the offline sandbox."
+  },
+  {
+   "id": "F-021",
+   "criterion": "H5",
+   "screen": "print buttons with nothing to print (CREATE > IMAGE / GRID / SHEET, SETUP > VERIFY, PEN profile)",
+   "severity": 2,
+   "evidence": "Print and save buttons are enabled with nothing behind them and answer by toast after the press: 'Nothing to print yet.', 'Choose an SVG file first', 'Name the profile before saving'.",
+   "screenshot": "screens/create_grid_print_no_image.png",
+   "measurement": null,
+   "recommendation": "Disable until there is something to print, with the reason beside the button.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "PRINT and TRACE FRAME on CREATE are disabled while the open source has nothing to print, with the reason in the preview; START SVG PRINT until a file is chosen; SAVE AS PROFILE until a name is typed. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-022",
+   "criterion": "LAW-FITTS-1",
+   "screen": "all screens (top bar, rail, tabs)",
+   "severity": 2,
+   "evidence": "Most controls are 31-36 px high: EMERGENCY STOP 148x31 (the shortest button in the top bar), STOP PRINT 97x33, jog keys 62x34, section tabs 32 px. Fine for a mouse (nothing clickable is under 24 px); small for a touch screen.",
+   "screenshot": "screens/cold_start.png",
+   "measurement": "measurements.json: median 37 of 43 controls per screen are 24-43 px high; 0 buttons under 24 px",
+   "recommendation": "EMERGENCY STOP and STOP PRINT at 44 px or more. Raise the rest if the GUI is used on a tablet.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "EMERGENCY STOP and STOP PRINT are 44 px high. Rail keys are 34 px and tabs 34 px, unchanged: the audit asked for more only if the GUI moves to a tablet. Measured in the sandbox."
+  },
+  {
+   "id": "F-023",
+   "criterion": "LAW-MILLER-1",
+   "screen": "machine rail (every screen)",
+   "severity": 2,
+   "evidence": "The rail is one group of 26 controls and holds two jog pads under each other (X-/Y-/0 and an arrow pad with an unlabelled centre key). At 1280x800 its content is 932 px in a 760 px panel, so the work-zero status line and the sheet map are partly below the fold.",
+   "screenshot": "screens/cold_start.png",
+   "measurement": "measurements.json oversized_groups: 26 items (limit 9); scroll_panels content_h 932 vs visible_h 760",
+   "recommendation": "Group as Jog / Home / Pen / Zero with visible separation, label or remove the '0' and centre keys, and make the rail fit 800 px.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "Rail keys are one line each, the default hint line is gone, the anchor pad is labelled, the canvas map is smaller. Measured at 1280x800: rail 749 px in a 751 px panel, no scroll. No separators between the jog, home/pen and zero groups: they are told apart by spacing and by SET WORK ZERO being the one filled button."
+  },
+  {
+   "id": "F-024",
+   "criterion": "DS-A11Y-1",
+   "screen": "tooltips on EMERGENCY STOP, STOP PRINT, CHANGE PEN",
+   "severity": 2,
+   "evidence": "The tooltips that explain the safety buttons are 10 px light text on Quasar's default grey: 4.41:1 at a size that needs 4.5:1.",
+   "screenshot": "screens/tooltip_emergency_stop.png",
+   "measurement": "measurements.json dom.wcag_contrast_failures: rgb(250,250,250) on rgb(117,117,117), 10 px, 4.41, 3 screens",
+   "recommendation": "Style q-tooltip from tokens: 12 px, dark ground.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "tooltips styled from tokens: 12 px, rgb(247,248,250) on rgb(28,30,33)."
+  },
+  {
+   "id": "F-025",
+   "criterion": "DS-FORM-1",
+   "screen": "numeric fields and uploader (SETUP > PEN, CREATE > GRID / IMAGE)",
+   "severity": 2,
+   "evidence": "Decimals mix comma and dot ('Pen width mm 0,3', 'Cell mm 0,8' beside dotted readouts). The file uploader is the unstyled Quasar default, a solid blue block that reads as a primary button. LOOP is a checkbox next to switches for the same kind of setting.",
+   "screenshot": "screens/setup_pen.png",
+   "measurement": null,
+   "recommendation": "One decimal separator, parsed both ways. A house drop zone. Switches for settings.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10",
+   "fix": "Number fields are text fields with a decimal keypad: a dot on every machine, a typed comma read as a decimal point, Arrow Up/Down still step. Lost: the browser's spinner arrows and wheel stepping. The uploader is a dashed drop zone. LOOP is a switch. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-026",
+   "criterion": "VD-GES-2",
+   "screen": "CREATE > MOTIF pattern bank",
+   "severity": 2,
+   "evidence": "Thumbnails sit above the name chips without a frame per motif, so it is unclear which drawing, name and DELETE belong together; several thumbnails show a single stroke.",
+   "screenshot": "screens/create_motif.png",
+   "measurement": null,
+   "recommendation": "One bordered card per motif: fitted thumbnail, name, DELETE.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10",
+   "fix": "One bordered card per motif with a fitted thumbnail, the name and DELETE. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-027",
+   "criterion": "ST-LOAD",
+   "screen": "CREATE > IMAGE upload, SETUP > VERIFY upload, cold start",
+   "severity": 1,
+   "evidence": "No busy indicator in the preview while an upload is converted; on cold start the position reads 'X - Y -' with only a passing 'Checking FluidNC...' toast.",
+   "screenshot": "screens/create_image_loaded_uploading.png",
+   "measurement": null,
+   "recommendation": "Spinner in the preview while converting; 'CONNECTING' in the chip during the first check.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10, part unverified",
+   "fix": "An empty preview says 'Rendering preview...' while the first render runs. The chip reads CONNECTING until the board has answered once; not seen on screen, because both sandbox boards answer or refuse within 100 ms."
+  },
+  {
+   "id": "F-028",
+   "criterion": "VD-TYPE-1",
+   "screen": "all screens (field labels, procedure text)",
+   "severity": 1,
+   "evidence": "Floating field labels and captions are 10 px (209 occurrences); multi-line procedure text is 12 px.",
+   "screenshot": "screens/setup_pen.png",
+   "measurement": "measurements.json _app_wide.distinct_font_sizes_px: 14 (5541), 12 (1038), 13 (288), 10 (209)",
+   "recommendation": "12 px floor for labels, 14 px for instructions.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "Labels and captions: the 10 px token is 12 px and floated field labels are 12 px. Instruction text (card helper lines) and card titles are 14 px; the 13 px size is gone, so the app has two text sizes. Exception, deliberate: the rail's status lines and the print banner stay 12 px (the rail has 2 px of height to spare at 800 px). Screenshot: SETUP > VERIFY."
+  },
+  {
+   "id": "F-029",
+   "criterion": "DS-BTN-1",
+   "screen": "machine rail buttons",
+   "severity": 1,
+   "evidence": "HOME X / HOME ALL / HOME Y / PEN UP / PEN DOWN wrap to two lines and render 58 px high beside 34 px jog keys; six button heights app-wide.",
+   "screenshot": "screens/cold_start.png",
+   "measurement": "measurements.json _app_wide.distinct_button_heights_px: 34, 32, 58, 33, 31, 29",
+   "recommendation": "One-line labels (wider rail or shorter text); two button heights.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "HOME X / HOME ALL / HOME Y / PEN UP / PEN DOWN are one line and 34 px high like the jog keys (rail 250 px wide, pad text 12 px). Measured in the sandbox."
+  },
+  {
+   "id": "F-030",
+   "criterion": "DS-NAV-1",
+   "screen": "top bar and section tabs",
+   "severity": 1,
+   "evidence": "Two tab styles for the same control (underlined accent text above, filled blue block below), and the product name DRAW is set like a tab.",
+   "screenshot": "screens/create_motif.png",
+   "measurement": null,
+   "recommendation": "One tab component; DRAW in a non-interactive style.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10",
+   "fix": "The second-level tabs use the top bar's tab look (text with an accent underline). DRAW is muted, heavier and separated from the tabs by a rule. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-031",
+   "criterion": "DS-BRAND-1",
+   "screen": "CREATE > SKETCH (embedded page)",
+   "severity": 1,
+   "evidence": "The embedded sketch page keeps the cream ground and its own text colours and button style inside the neutral grey GUI.",
+   "screenshot": "screens/sketch_page.png",
+   "measurement": "measurements.json _app_wide.distinct_text_colors: rgb(143,79,43) and rgb(111,98,89), sketch_page only",
+   "recommendation": "Share the GUI tokens with the embedded page, or record it as a deliberate exception.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "echodraw/generative-core/web/gui-theme.js, loaded by index.html and nodes.html: embedded same-origin in the GUI, the page copies the GUI's tokens (ground, surface, border, text, accent, danger, radius) onto its body, buttons, inputs, panels and status text, and nodes.js draws its canvas from them. Opened on its own, each page keeps its cream. Checked by screenshot on CREATE > SKETCH and CREATE > TEXTURE; test_embedded_pages_load_the_gui_theme_before_their_own_scripts guards the script tag."
+  },
+  {
+   "id": "F-032",
+   "criterion": "VD-HIER-2",
+   "screen": "top bar and rail edges; control radii",
+   "severity": 1,
+   "evidence": "Left edges miss each other by 3 px (10/13, 143/146, 235/238); radii of 3 px and 4 px appear beside the 6 px token.",
+   "screenshot": "screens/cold_start.png",
+   "measurement": "measurements.json alignment_near_misses; _app_wide.distinct_control_radii",
+   "recommendation": "One inset for the top bar; map stray radii to the token.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10, two near-misses left on purpose",
+   "fix": "The top bar's inset matches the rail's content edge (13 px). Quasar's 3 px and 4 px corners on fields, menus, toasts and tooltips use the 6 px token. Re-measured with the audit's script on 12 screens at 1280 px: the title/rail pair is gone. Two near-misses remain, each between a top-bar control and an unrelated column under it: the SETUP tab's hit box at 85 over the jog pad's middle column at 86, and the state chip at 252 over the workspace edge at 258. They are not one edge drawn twice; pinning the chip to the workspace edge needs a fixed-width lead in the top bar and was not done."
+  },
+  {
+   "id": "F-033",
+   "criterion": "DS-A11Y-1",
+   "screen": "machine rail, first arrow key",
+   "severity": 1,
+   "evidence": "The first arrow key of the jog pad carries a focus ring from page load on every screen, so it looks selected.",
+   "screenshot": "screens/keyboard_focus_tab4.png",
+   "measurement": null,
+   "recommendation": "No autofocus on a jog key; one focus-visible ring.",
+   "checked_by": "agents",
+   "status": "not a defect, labelled 2026-12-10",
+   "fix": "The ring is the selected work-zero anchor, not keyboard focus. The pad now has the label 'Work zero = this point of drawing'."
+  },
+  {
+   "id": "F-034",
+   "criterion": "IXD-TOL",
+   "screen": "top bar: STOP PRINT beside CHANGE PEN",
+   "severity": 1,
+   "evidence": "STOP PRINT acts on one press, 8 px from CHANGE PEN. The stop is recoverable (resume from the stopped line), so the cost of a slip is a pause.",
+   "screenshot": "screens/idle_stop_print.png",
+   "measurement": "STOP PRINT 97x33 at x 879-976, CHANGE PEN at x 984-1090",
+   "recommendation": "More distance between the two.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "24 px between STOP PRINT and CHANGE PEN (was 8). Measured in the sandbox."
+  },
+  {
+   "id": "F-035",
+   "criterion": "ST-EMPTY",
+   "screen": "empty previews (CREATE > IMAGE / GRID / SHEET / TEXT), SETUP > HISTORY",
+   "severity": 1,
+   "evidence": "With nothing loaded the preview is a blank grey area; the hint, where there is one, is a 12 px line in the settings card. HISTORY says 'No prints yet.' and nothing else.",
+   "screenshot": "screens/create_text_empty.png",
+   "measurement": null,
+   "recommendation": "A centred hint with the next step inside the empty preview.",
+   "checked_by": "agents",
+   "status": "fixed 2026-12-10",
+   "fix": "Every empty preview carries its next step in the middle of the pane ('Upload an image to see the preview.', 'Type some text first.', the motif hint). HISTORY says where prints come from. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-036",
+   "criterion": "FLOW-2",
+   "screen": "first launch to first print",
+   "severity": 1,
+   "evidence": "The first print works (8 actions), but the operator learns about work zero by being refused; the confirmation does not say to put the pen on the sheet corner first.",
+   "screenshot": "screens/rail_set_work_zero_dialog.png",
+   "measurement": "flows-results.json: first_launch_to_first_print passed, 58 s, 8 actions; blocked_print_then_recover passed, 11 actions",
+   "recommendation": "Say the physical step in the dialog; see the readiness line in the finding on refused prints.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "The SET WORK ZERO dialog starts with the physical step: jog the pen to the point of the paper where the drawing's anchor should land. The rail says 'Not ready: set work zero' before any refusal. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  },
+  {
+   "id": "F-037",
+   "criterion": "IXD-VIS",
+   "screen": "machine rail status line",
+   "severity": 1,
+   "evidence": "The rail's status text is clipped at the rail edge instead of wrapping: 'Emergency stop sent; readiness cleare', 'Set work zero failed: [Errno 61] Connec'.",
+   "screenshot": "screens/estop_1s.png",
+   "measurement": "text bounds [13,443][239,461] in a rail about 222 px wide",
+   "recommendation": "Wrap the line.",
+   "checked_by": "dom",
+   "status": "fixed 2026-12-10",
+   "fix": "The rail's readiness line wraps. Checked in the audit sandbox (fake board) by screenshot and DOM state."
+  }
+ ]
+}

@@ -1,0 +1,127 @@
+{
+ "runner": "maestro CLI, --platform web --headless (window ~1024x625, below the app's 1200 px two-column breakpoint), one fresh neje-draw sandbox per flow (fake FluidNC board on loopback)",
+ "task_success_rate": "4/6",
+ "flows": [
+  {
+   "name": "navigate_workspaces",
+   "yaml": ".maestro/audit_crawl.yaml",
+   "passed": true,
+   "duration_s": 47,
+   "steps": 20,
+   "user_actions_in_yaml": 5,
+   "errors": []
+  },
+  {
+   "name": "first_launch_to_first_print",
+   "yaml": ".maestro/flow_first_print.yaml",
+   "passed": true,
+   "duration_s": 58,
+   "steps": 19,
+   "user_actions_in_yaml": 8,
+   "errors": []
+  },
+  {
+   "name": "blocked_print_then_recover",
+   "yaml": ".maestro/flow_blocked_print_recovery.yaml",
+   "passed": true,
+   "duration_s": 76,
+   "steps": 24,
+   "user_actions_in_yaml": 11,
+   "errors": []
+  },
+  {
+   "name": "change_sheet_width_and_reload",
+   "yaml": ".maestro/flow_settings_persist.yaml",
+   "passed": false,
+   "duration_s": 46,
+   "steps": 14,
+   "user_actions_in_yaml": 7,
+   "errors": [
+    "failed step: Scrolling UP until \"200 x 440 mm\" is visible with speed 40, visibility percentage 100%, timeout 15000 ms, with centering disabled",
+    "Run 1 stopped on 'pressKey: Tab' (not available in Maestro's web driver). Run 2, with Enter instead: after typing 200 into SETUP > SHEET > Field W mm, the rail still read '255 x 440 mm', so the check for '200 x 440 mm' failed before the reload.",
+    "Cause not established: either Maestro's typing does not commit the field, or the rail label does not follow Field W mm. The crawl (CDP) changed SETUP > PEN > Draw mm/min to 1234 and found it kept after a reload (screens/setup_pen_after_reload.png)."
+   ]
+  },
+  {
+   "name": "emergency_stop_then_resume",
+   "yaml": ".maestro/flow_emergency_stop_recovery.yaml",
+   "passed": false,
+   "duration_s": 241,
+   "steps": 40,
+   "user_actions_in_yaml": 20,
+   "errors": [
+    "failed step: Assert that \"Uploaded SVG printed.*\" is visible",
+    "Run 1 reached its last step: PRINT TEXT, EMERGENCY STOP, PRINT FAILED dialog -> NOT NOW, SETUP > MACHINE > RESUME > CONFIRM, then 'Uploaded SVG printed' did not appear within 120 s; board state Idle (screens/flow_estop_resume_not_finished.png).",
+    "Confound: the flow's re-tap guard pressed PRINT TEXT twice (second press refused, toast 'A print is already running; stop it first') and EMERGENCY STOP twice.",
+    "Run 2, with a single-press guard on the progress line: the progress line never became visible to Maestro, so the flow stopped before the emergency stop. Result of run 1 is the one recorded.",
+    "The crawl ran the same journey with single presses: no PRINT FAILED dialog within 25 s, chip stayed PRINTING, and the print completed after RESUME (screens/estop_*.png). The two outcomes differ; fake-board timing is the likely variable."
+   ]
+  },
+  {
+   "name": "delete_motif_asks_first",
+   "yaml": ".maestro/flow_delete_confirmation.yaml",
+   "passed": true,
+   "duration_s": 40,
+   "steps": 12,
+   "user_actions_in_yaml": 5,
+   "errors": []
+  }
+ ],
+ "after_fixes": {
+  "date": "2026-12-10",
+  "runner": "same runner and sandbox as the audit run (fake FluidNC board on loopback), uncommitted working tree",
+  "task_success_rate": "6/6",
+  "flows": [
+   {
+    "name": "navigate_workspaces",
+    "yaml": ".maestro/audit_crawl.yaml",
+    "passed": true,
+    "duration_s": 41,
+    "steps": 20,
+    "errors": []
+   },
+   {
+    "name": "first_launch_to_first_print",
+    "yaml": ".maestro/flow_first_print.yaml",
+    "passed": true,
+    "duration_s": 61,
+    "steps": 19,
+    "errors": []
+   },
+   {
+    "name": "blocked_print_then_recover",
+    "yaml": ".maestro/flow_blocked_print_recovery.yaml",
+    "passed": true,
+    "duration_s": 69,
+    "steps": 22,
+    "errors": []
+   },
+   {
+    "name": "change_sheet_layout_and_reload",
+    "yaml": ".maestro/flow_settings_persist.yaml",
+    "passed": true,
+    "duration_s": 45,
+    "steps": 20,
+    "errors": [],
+    "note": "Was change_sheet_width_and_reload. Its failure was the flow's: Maestro web types in front of the number already in a field (200 became 200250). It now changes the Layout select, reloads and reads it back."
+   },
+   {
+    "name": "emergency_stop_then_resume",
+    "yaml": ".maestro/flow_emergency_stop_recovery.yaml",
+    "passed": true,
+    "duration_s": 117,
+    "steps": 37,
+    "errors": [],
+    "note": "Stop, HOLD banner, RESUME, confirm, print ends with the chip IDLE and no paused or failed print. The first re-run failed on a real defect (a stop in the last buffered moves ended in PRINT FAILED), fixed in transport._wait_until_idle; see findings.json F-004."
+   },
+   {
+    "name": "delete_motif_asks_first",
+    "yaml": ".maestro/flow_delete_confirmation.yaml",
+    "passed": true,
+    "duration_s": 40,
+    "steps": 12,
+    "errors": []
+   }
+  ]
+ }
+}

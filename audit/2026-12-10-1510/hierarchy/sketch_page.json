@@ -1,0 +1,65 @@
+{
+ "attributes": {
+  "bounds": "[0,0][1280,800]",
+  "text": "",
+  "clickable": "false",
+  "kind": "root",
+  "title": "EchoDraw - Generative Plotter Sketch",
+  "page_scroll": {
+   "content_h": 985,
+   "visible_h": 800
+  },
+  "scroll_panels": []
+ },
+ "children": [
+  {
+   "attributes": {
+    "bounds": "[434,16][846,776]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "canvas",
+    "cls": "p5Canvas",
+    "kind": "box"
+   },
+   "children": []
+  },
+  {
+   "attributes": {
+    "bounds": "[481,790][591,824]",
+    "text": "Regenerate",
+    "clickable": "true",
+    "enabled": "true",
+    "tag": "button",
+    "cls": "",
+    "kind": "leaf",
+    "fs": 14,
+    "fw": "600",
+    "color": "rgb(143,79,43)",
+    "bg": "rgb(255,250,240)",
+    "contrast": 6.08,
+    "radius": "999px",
+    "title": "",
+    "aria": ""
+   },
+   "children": []
+  },
+  {
+   "attributes": {
+    "bounds": "[599,800][799,815]",
+    "text": "115 shapes, 1 layers",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "span",
+    "cls": "",
+    "kind": "text",
+    "fs": 12,
+    "fw": "400",
+    "color": "rgb(111,98,89)",
+    "bg": "rgb(247,241,231)",
+    "contrast": 5.24
+   },
+   "children": []
+  }
+ ]
+}
