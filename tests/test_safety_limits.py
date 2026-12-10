@@ -274,8 +274,8 @@ def test_every_pen_down_is_preceded_by_a_positioning_move(tmp_path: Path) -> Non
                 prev_line_idx -= 1
 
 
-def test_direct_print_job_enforces_sheet_bounds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Direct print job creation enforces sheet bounds via create_direct_svg_print_job_from_gui."""
+def test_direct_print_job_enforces_canvas_bounds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Direct print job creation enforces the canvas (machine travel), not the paper size."""
     # Create a small SVG that will exceed a small sheet
     svg_bytes = (
         b"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' width='200mm' height='200mm'>"
@@ -291,13 +291,13 @@ def test_direct_print_job_enforces_sheet_bounds(tmp_path: Path, monkeypatch: pyt
         direct_svg_origin_y_mm=0.0,
     )
 
-    # Sheet bounds come from GuiSettings above; PlotterSettings no longer carries geometry.
-    plotter_settings = PlotterSettings()
+    # The bound is the canvas: a 100x100 machine. The paper fields above do not matter.
+    plotter_settings = PlotterSettings(machine_x_travel_mm=100.0, machine_y_travel_mm=100.0)
 
     # The function writes to plotter_settings.spool_root by default; use tmp_path instead
     output_root = tmp_path / "spool_test"
 
-    # Should raise ValueError because the 200x200mm SVG exceeds 100x100mm sheet
+    # Should raise ValueError because the 200x200mm SVG exceeds the 100x100mm canvas
     with pytest.raises(ValueError) as exc_info:
         create_direct_svg_print_job_from_gui(
             settings,

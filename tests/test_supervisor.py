@@ -956,6 +956,17 @@ def test_travel_problem_catches_the_soft_limit_run_before_it_starts() -> None:
     assert travel_problem(gcode, None, 255.0, 440.0) is None  # no offset known: do not guess
 
 
+def test_travel_problem_places_the_drawing_by_its_anchor_on_the_canvas() -> None:
+    """2026-12-09: 150mm drawing, top-right anchor, work zero at X235 -- it runs X85..235."""
+    from neje_oracle.app.supervisor import travel_problem  # noqa: PLC0415
+
+    top_right = "G0 X0 Y0\nG1 X-150 Y150\nG0 X0 Y0\n"  # anchor = the drawing's top-right corner
+    assert travel_problem(top_right, (235.0, 0.0, 0.0), 255.0, 440.0) is None
+    top_left = "G0 X0 Y0\nG1 X150 Y150\n"
+    problem = travel_problem(top_left, (120.0, 0.0, 0.0), 255.0, 440.0)
+    assert problem is not None and "X would run 0.0..150.0 from work zero X120.0" in problem
+
+
 def test_resume_gcode_returns_to_the_stop_with_the_pen_and_feed_it_had() -> None:
     """CHANGE PEN: the rest of the print starts where it stopped, pen down if it was."""
     from neje_oracle.app.supervisor import resume_gcode  # noqa: PLC0415
@@ -1051,3 +1062,201 @@ def test_a_fresh_boot_alarm_saves_the_boards_startup_log(tmp_path: Path) -> None
     saved = list((supervisor.plotter_settings.spool_root.parent / "logs" / "fluidnc_resets").glob("reset_*.txt"))
     assert len(saved) == 1
     assert "reply to $SS" in saved[0].read_text() and "reply to [ESP420]" in saved[0].read_text()
+
+
+def test_controller_settings_are_backed_up_set_saved_and_read_back(tmp_path: Path) -> None:
+    """The GUI changes the board's XY acceleration and canvas: backup first, then $CD=<file>."""
+    from nejedraw_common.models import FluidNCCommandResult  # noqa: PLC0415
+
+    board = {
+        "/axes/x/acceleration_mm_per_sec2": 135.0,
+        "/axes/y/acceleration_mm_per_sec2": 135.0,
+        "/axes/x/max_travel_mm": 255.0,
+        "/axes/y/max_travel_mm": 440.0,
+    }
+    sent: list[str] = []
+
+    class Board(DryTransport):
+        def send_command(self, command, **_kwargs):  # type: ignore[no-untyped-def]
+            sent.append(command)
+            return FluidNCCommandResult(ok=True, command=command, response_lines=["board: MKS TinyBee V1.0 XXYYZ"])
+
+        def send_commands(self, commands, **_kwargs):  # type: ignore[no-untyped-def]
+            lines = []
+            for command in commands:
+                sent.append(command)
+                key, _, value = command.lstrip("$").partition("=")
+                if key == "Config/Filename":
+                    lines.append("$Config/Filename=TinyBee-06.yaml")
+                elif value:
+                    board[key] = float(value)
+                else:
+                    lines.append(f"${key}={board[key]:g}")
+            return FluidNCCommandResult(ok=True, command=";".join(commands), response_lines=lines)
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, Board)
+    assert supervisor.read_controller_settings() == {
+        "x_accel": 135.0,
+        "y_accel": 135.0,
+        "x_travel": 255.0,
+        "y_travel": 440.0,
+    }
+
+    # A panicked board reports FluidNC's default 1000 mm travel; that must not become the canvas.
+    supervisor._live_board_identity = lambda: "Default (Test Drive no I/O)"  # type: ignore[method-assign]
+    board["/axes/x/max_travel_mm"] = board["/axes/y/max_travel_mm"] = 1000.0
+    assert supervisor.read_controller_settings() is None
+    assert supervisor.plotter_settings.machine_x_travel_mm == 255.0
+    del supervisor._live_board_identity
+    board["/axes/x/max_travel_mm"], board["/axes/y/max_travel_mm"] = 255.0, 440.0
+
+    ok, message = supervisor.write_controller_settings({"x_accel": 150.0, "y_accel": 150.0})
+
+    assert ok, message
+    assert board["/axes/x/acceleration_mm_per_sec2"] == 150.0
+    assert sent.index("$CD") < sent.index("$/axes/x/acceleration_mm_per_sec2=150") < sent.index("$CD=TinyBee-06.yaml")
+    assert list((supervisor.plotter_settings.spool_root.parent / "logs" / "fluidnc_backup").glob("running_*.yaml"))
+    assert supervisor.write_controller_settings({"x_accel": -1.0}) == (
+        False,
+        "Refused: invalid settings {'x_accel': -1.0}",
+    )
+
+
+def test_every_probe_carries_the_last_known_work_offset(tmp_path: Path) -> None:
+    """The bar read ZERO — forever: WCO is in only one status report in ~10."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    asked: list[str] = []
+
+    class G54Transport(DryTransport):
+        def send_commands(self, commands, **_kwargs):  # type: ignore[no-untyped-def]
+            asked.extend(commands)
+            return SimpleNamespace(ok=True, message="[G54:235.000,0.000,0.000]\nok")
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, G54Transport)
+
+    def probe(wco):  # type: ignore[no-untyped-def]
+        return SimpleNamespace(controller=SimpleNamespace(work_offset=wco))
+
+    first = probe(None)
+    supervisor._fill_work_offset(first)
+    second = probe(None)
+    supervisor._fill_work_offset(second)
+    assert first.controller.work_offset == second.controller.work_offset == (235.0, 0.0, 0.0)
+    assert asked == ["$#"]  # read once, then kept
+    reported = probe((55.0, 0.0, 0.0))
+    supervisor._fill_work_offset(reported)
+    later = probe(None)
+    supervisor._fill_work_offset(later)
+    assert later.controller.work_offset == (55.0, 0.0, 0.0)
+
+
+def test_a_probe_mid_print_never_asks_the_board_for_g54(tmp_path: Path) -> None:
+    """The stream owns the board's one socket; the bar's live position must not send `$#` into it."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    asked: list[str] = []
+
+    class G54Transport(DryTransport):
+        def send_commands(self, commands, **_kwargs):  # type: ignore[no-untyped-def]
+            asked.extend(commands)
+            return SimpleNamespace(ok=True, message="[G54:1.000,2.000,0.000]\nok")
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, G54Transport)
+    supervisor.is_printing = lambda: True  # type: ignore[method-assign]
+    probe = SimpleNamespace(controller=SimpleNamespace(work_offset=None))
+    supervisor._fill_work_offset(probe)
+    assert asked == [] and probe.controller.work_offset is None
+
+
+def _gcode_file(tmp_path: Path) -> Path:
+    path = tmp_path / "sheet.gcode"
+    path.write_text("G0 X1 Y1\nG1 X2 Y2\n", encoding="utf-8")
+    return path
+
+
+def test_a_failed_print_lifts_the_pen(tmp_path: Path) -> None:
+    """A WiFi timeout mid-stroke left the pen soaking the paper until someone came back."""
+    from nejedraw_common.models import ComponentStatus  # noqa: PLC0415
+
+    class DropsMidStroke(DryTransport):
+        def send(self, **_kwargs):  # type: ignore[no-untyped-def]
+            raise RuntimeError("Timed out waiting for ok after G1 X2 Y2")
+
+    supervisor, transport = _supervisor_with_transport(tmp_path, DropsMidStroke)
+    supervisor.runtime_store.save_plotter_config(PlotterRuntimeConfig(use_z_servo=True, z_up_mm=0.0))
+
+    state = supervisor.print_gcode_file(_gcode_file(tmp_path), label="job", gui_settings=GuiSettings(), preflight=False)
+
+    assert state.status == ComponentStatus.ERROR
+    assert "G0 Z0.000" in transport.commands
+
+
+def test_a_second_print_is_refused_while_one_runs(tmp_path: Path) -> None:
+    """Double PRINT, or PRINT in two tabs: the second wrote ERROR over the live print."""
+    nested: list = []
+
+    class StartsAnother(DryTransport):
+        def send(self, *, sheet_id, **_kwargs):  # type: ignore[no-untyped-def]
+            nested.append(
+                supervisor.print_gcode_file(_gcode_file(tmp_path), label="again", gui_settings=GuiSettings(), preflight=False)
+            )
+            return self.settings.spool_root / f"{sheet_id}.gcode"
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, StartsAnother)
+    supervisor.print_gcode_file(_gcode_file(tmp_path), label="first", gui_settings=GuiSettings(), preflight=False)
+
+    assert "already running" in nested[0].message
+
+
+def test_stop_pressed_before_streaming_cancels_the_print(tmp_path: Path) -> None:
+    """STOP during SVG generation was wiped just before the first line went out."""
+    from nejedraw_common.models import ComponentStatus  # noqa: PLC0415
+
+    streamed: list[str] = []
+
+    class Records(DryTransport):
+        def send(self, *, gcode, sheet_id, **_kwargs):  # type: ignore[no-untyped-def]
+            streamed.append(gcode)
+            return self.settings.spool_root / f"{sheet_id}.gcode"
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, Records)
+
+    def preflight_then_stop(*_a, **_k):  # type: ignore[no-untyped-def]
+        supervisor.stop_print()
+
+    supervisor._print_preflight = preflight_then_stop  # type: ignore[method-assign]
+    state = supervisor.print_gcode_file(_gcode_file(tmp_path), label="job", gui_settings=GuiSettings())
+
+    assert streamed == []
+    assert state.status == ComponentStatus.STOPPED and "cancelled" in state.message
+    assert supervisor.print_stop_requested()
+
+
+def test_a_move_with_its_own_stop_leaves_the_paused_print_alone(tmp_path: Path) -> None:
+    """Pause, trace the frame: finishing "frame home" deleted the resume point."""
+
+    class Finishes(DryTransport):
+        def send(self, *, sheet_id, **_kwargs):  # type: ignore[no-untyped-def]
+            return self.settings.spool_root / f"{sheet_id}.gcode"
+
+    supervisor, _ = _supervisor_with_transport(tmp_path, Finishes)
+    supervisor.paused_print_path.parent.mkdir(parents=True, exist_ok=True)
+    supervisor.paused_print_path.write_text('{"sheet_id": "job", "sent": 2}', encoding="utf-8")
+
+    supervisor.print_gcode_file(
+        _gcode_file(tmp_path), label="frame home", gui_settings=GuiSettings(), preflight=False, should_stop=lambda: False
+    )
+
+    assert supervisor.paused_print_path.exists()
+
+
+def test_resume_puts_an_m3_pen_back_down_after_the_travel() -> None:
+    """A non-servo pen is M3/M5: resuming mid-stroke drew the rest of it in the air."""
+    from neje_oracle.app.supervisor import resume_gcode  # noqa: PLC0415
+
+    gcode = "G21\nG90\nM5\nG0 X10 Y20\nM3 S15\nG1 X11 Y21 F3000\nG1 X12 Y22\nM5\n"
+    lines = resume_gcode(gcode, 6, GuiSettings()).splitlines()
+
+    assert lines[1:] == ["G21", "G90", "M5", "G0 X11.000 Y21.000", "M3 S15", "G1 F3000.00", "G1 X12 Y22", "M5"]
+    assert "M3 S15" not in resume_gcode(gcode, 3, GuiSettings()).splitlines()[:5]  # pen was up: stays up

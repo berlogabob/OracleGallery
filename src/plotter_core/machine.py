@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import functools
 import json
 import re
 import threading
@@ -32,6 +34,7 @@ from plotter_core.fluidnc.transport import (
     PrintStopRequested,
     _should_send_line,
     discover_fluidnc,
+    is_failure_response,
     settings_for_fluidnc_host,
 )
 from plotter_core.gcode.direct_svg import create_direct_svg_print_job_from_gui
@@ -46,12 +49,16 @@ from plotter_core.gcode.pen_cal import Z_ABSOLUTE_FLOOR_MM
 
 
 def travel_problem(
-    gcode: str, work_offset: tuple[float, float, float] | None, x_travel: float, y_travel: float
+    gcode: str,
+    work_offset: tuple[float, float, float] | None,
+    x_travel: float,
+    y_travel: float,
 ) -> str | None:
     """Why this absolute G-code would leave the machine's travel from this work zero, or None.
 
     The soft limit only fires mid-run, as an Alarm; checking the moves up front turns that
     into a refusal the operator can act on (move work zero, pick another anchor, shrink).
+    This is the whole print gate: the drawing, placed by its anchor at work zero, on the canvas.
     """
     if work_offset is None:
         return None
@@ -82,8 +89,57 @@ def travel_problem(
     return "Drawing leaves the machine: " + "; ".join(problems) + ". Move work zero or pick another anchor."
 
 
+# The board settings the GUI may change: XY acceleration and the canvas (max travel).
+CONTROLLER_SETTING_KEYS: dict[str, str] = {
+    "x_accel": "$/axes/x/acceleration_mm_per_sec2",
+    "y_accel": "$/axes/y/acceleration_mm_per_sec2",
+    "x_travel": "$/axes/x/max_travel_mm",
+    "y_travel": "$/axes/y/max_travel_mm",
+}
+
+
+def parse_setting_lines(lines: list[str]) -> dict[str, float]:
+    """`/axes/x/max_travel_mm=255` lines as {"/axes/x/max_travel_mm": 255.0}, keys lower-cased."""
+    found: dict[str, float] = {}
+    for line in lines:
+        name, sep, value = line.partition("=")
+        if sep:
+            with contextlib.suppress(ValueError):
+                found[name.strip().lstrip("$").lower()] = float(value.strip())
+    return found
+
+
 # Process-wide: STOP PRINT from any tab must reach the stream another tab started.
 _STOP_PRINT = threading.Event()
+# Process-wide: two PRINT presses (double click, two tabs) both passed preflight, because
+# the stream only starts after the G-code is built; the second then failed over the first.
+_PRINT_JOB = threading.Lock()
+
+
+def _one_print_at_a_time(method: Callable[..., ComponentState]) -> Callable[..., ComponentState]:
+    """Refuse a print entry point while another runs; clear STOP before its slow preflight."""
+
+    @functools.wraps(method)
+    def wrapper(self: MachineService, *args: object, **kwargs: object) -> ComponentState:
+        if not _PRINT_JOB.acquire(blocking=False):
+            return self.runtime_store.set_component(
+                "print", ComponentStatus.WARNING, message="A print is already running; stop it first"
+            )
+        try:
+            # Cleared here, not when streaming starts: a STOP pressed while the SVG is still
+            # being built must cancel the print, not be wiped just before the first line.
+            _STOP_PRINT.clear()
+            return method(self, *args, **kwargs)
+        finally:
+            _PRINT_JOB.release()
+
+    return wrapper
+
+
+def _g54_offset(reply: str) -> tuple[float, float, float] | None:
+    """The G54 work offset from a `$#` reply, or None if the reply has none."""
+    match = re.search(r"\[G54:(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\]", reply)
+    return (float(match[1]), float(match[2]), float(match[3])) if match else None
 
 
 def _homing_disconnect_is_recoverable(result: FluidNCCommandResult) -> bool:
@@ -193,6 +249,18 @@ def resume_gcode(gcode: str, sent: int, gui_settings: GuiSettings) -> str:
     for command in commands[:sent]:
         for letter, value in _WORD.findall(command.split(";")[0]):
             last[letter] = float(value)
+    # An M3/M5 pen (use_z_servo off) is a spindle command, not a Z: lift with M5, travel,
+    # then repeat the pen command in force, or the rest of the stroke is drawn in the air.
+    spindle = next((c for c in reversed(commands[:sent]) if re.match(r"M[345]\b", c, re.I)), None)
+    if spindle is not None:
+        header = ["G21", "G90", "M5"]
+        if "X" in last and "Y" in last:
+            header.append(f"G0 X{last['X']:.3f} Y{last['Y']:.3f}")
+        if not spindle.upper().startswith("M5"):
+            header.append(spindle)
+        if "F" in last:
+            header.append(f"G1 F{last['F']:.2f}")
+        return f"; resume from sendable line {sent}\n" + "\n".join(header + commands[sent:]) + "\n"
     z_up = gui_settings.z_up_mm
     header = ["G21", "G90", f"G0 Z{z_up:.3f}"]
     if "X" in last and "Y" in last:
@@ -216,6 +284,7 @@ class MachineService:
     plotter_settings: PlotterSettings
     runtime_store: OracleRuntimeStore
     transport_factory: Callable[[PlotterSettings], FluidNCTransport]
+    _work_offset_cache: tuple[float, float, float] | None = None  # G54, read once per change
 
     def run_system_check(self, gui_settings: GuiSettings) -> SystemCheckResult:
         raise NotImplementedError
@@ -250,6 +319,10 @@ class MachineService:
             "print", ComponentStatus.STOPPED, message="Stop requested; draining the last moves, then pen up"
         )
 
+    def print_stop_requested(self) -> bool:
+        """True from STOP PRINT until the next print starts, whichever tab pressed it."""
+        return _STOP_PRINT.is_set()
+
     def _print_preflight(self, gui_settings: GuiSettings, *, action: str, what: str) -> ComponentState | None:
         """The gate every direct print passes, or the state that says why it may not.
 
@@ -283,6 +356,7 @@ class MachineService:
             return self.runtime_store.set_component("print", ComponentStatus.WARNING, message=message)
         return None
 
+    @_one_print_at_a_time
     def print_uploaded_svg(self, gui_settings: GuiSettings, *, svg_bytes: bytes, original_name: str) -> ComponentState:
         blocked = self._print_preflight(gui_settings, action="PRINT SVG", what="Uploaded SVG")
         if blocked is not None:
@@ -308,6 +382,7 @@ class MachineService:
             return blocked
         return self._stream_gcode(job.gcode, sheet_id=job.sheet_id, label=job.label, gui_settings=gui_settings)
 
+    @_one_print_at_a_time
     def print_gcode_file(
         self,
         path: Path,
@@ -372,9 +447,13 @@ class MachineService:
         plotter_store = PlotterStore(self.plotter_settings.db_path)
         # A caller with its own stop (the frame trace) is not a job anyone resumes.
         resumable = should_stop is None
-        _STOP_PRINT.clear()
-        if should_stop is None:
-            should_stop = _STOP_PRINT.is_set
+        if resumable and _STOP_PRINT.is_set():
+            message = f"{kind} cancelled before it started: {label}"
+            append_log("plotter", message, level="warning", settings=self.settings)
+            return self.runtime_store.set_component("print", ComponentStatus.STOPPED, message=message)
+        own_stop = should_stop
+        # STOP PRINT from any tab stops a frame trace too, not only the tab that started it.
+        should_stop = _STOP_PRINT.is_set if own_stop is None else lambda: _STOP_PRINT.is_set() or own_stop()
         acked = {"lines": 0}
         sent_indices = sendable_line_indices(gcode)
         total_lines = len(sent_indices)
@@ -385,9 +464,20 @@ class MachineService:
         except Exception:  # noqa: BLE001 -- eta is a nicety; a bad line must not block the print
             stream_times = []
         started_at = datetime.now(tz=UTC).isoformat()
+        last_saved = {"at": 0.0}
 
         def record_progress(sent: int, total: int) -> None:
-            acked["lines"] = sent
+            acked["lines"] = sent  # in memory first: the pause point must not depend on the db
+            now = time.monotonic()
+            if now - last_saved["at"] < 1.0 and sent < total:
+                return
+            last_saved["at"] = now
+            try:
+                save_progress(sent, total)
+            except Exception as exc:  # noqa: BLE001 -- a locked or full db must not end the print
+                append_log("plotter", f"Progress not saved: {exc}", level="warning", settings=self.settings)
+
+        def save_progress(sent: int, total: int) -> None:
             eta = gcode_stream_eta_seconds(stream_times, sent_indices, sent)
             # A resumed print reports against the whole drawing, not the remainder.
             sent, total = min(done_before + sent, whole_total or total), whole_total or total
@@ -467,6 +557,11 @@ class MachineService:
             # durable to read afterwards. runtime_state holds only the most recent run.
             plotter_store.record_job_status(sheet_id, PlotStatus.FAILED, sheet_id=sheet_id, error=str(exc))
             append_log("plotter", message, level="error", settings=self.settings)
+            if resumable:
+                # The board drains its buffer and sits Idle wherever the stream died, often
+                # mid-stroke: without this the pen soaks the paper until someone comes back.
+                with contextlib.suppress(Exception):
+                    self.pen_up_fluidnc()
             return self.runtime_store.set_component(
                 "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
             )
@@ -545,6 +640,7 @@ class MachineService:
             return parked
         return self.pen_load_fluidnc()
 
+    @_one_print_at_a_time
     def resume_paused_print(self, gui_settings: GuiSettings) -> ComponentState:
         """Stream the rest of the paused print: back to where it stopped, pen as it was."""
         point = self.paused_print()
@@ -561,8 +657,12 @@ class MachineService:
             return self.runtime_store.set_component(
                 "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
             )
+        resumed = resume_gcode(gcode, sent, gui_settings)
+        # Work zero can move during a pause; refuse now rather than hit a soft limit mid-print.
+        if (blocked := self._travel_block(resumed, what="Paused print")) is not None:
+            return blocked
         return self._stream_gcode(
-            resume_gcode(gcode, sent, gui_settings),
+            resumed,
             sheet_id=f"{sheet_id.split('__from')[0]}__from{sent}",
             label=f"{point['label']} (from line {point.get('done', sent)})",
             gui_settings=gui_settings,
@@ -653,6 +753,7 @@ class MachineService:
             timeout_seconds=self.plotter_settings.fluidnc_connect_timeout_seconds
         )
         if probe.online:
+            self._fill_work_offset(probe)
             self._save_fluidnc_endpoint(probe)
             self.runtime_store.save_json("fluidnc_probe", probe.to_dict())
             return probe
@@ -678,11 +779,29 @@ class MachineService:
         self.runtime_store.save_json("fluidnc_probe", probe.to_dict())
         return probe
 
+    def _fill_work_offset(self, probe: FluidNCProbeResult) -> None:
+        """Give every probe the G54 offset, not only the one status report in ~10 that carries WCO.
+
+        Kept from the last report; read once with `$#` when nothing is known yet (fresh start,
+        or right after SET WORK ZERO cleared it).
+        """
+        if probe.controller.work_offset is not None:
+            self._work_offset_cache = probe.controller.work_offset
+        elif self._work_offset_cache is None and not self.is_printing():
+            # Mid-print the stream owns the socket; the offset waits for the next WCO report.
+            try:
+                reply = self.transport_factory(self.plotter_settings).send_commands(["$#"]).message
+            except Exception:  # noqa: BLE001 -- a probe must not fail over a readout
+                reply = ""
+            self._work_offset_cache = _g54_offset(reply)
+        probe.controller.work_offset = self._work_offset_cache
+
     def set_work_zero(self) -> ComponentState:
         if not self._manual_control_allowed("set work zero"):
             return self.runtime_store.load_component_state("ready")
         config = self.runtime_store.load_plotter_config()
         command = self._work_zero_command(config)
+        self._work_offset_cache = None  # G54 is about to change; the next probe re-reads it
         result = self.transport_factory(self.plotter_settings).send_command(command, wait_for_ok=True)
         if not result.ok:
             self.runtime_store.save_plotter_readiness(
@@ -860,6 +979,68 @@ class MachineService:
         result = self.transport_factory(self.plotter_settings).cycle_start()
         return self._record_fluidnc_command(result, "Resume/cycle start")
 
+    def read_controller_settings(self) -> dict[str, float] | None:
+        """XY acceleration and max travel as the board is running them, or None if unreadable."""
+        result = self.transport_factory(self.plotter_settings).send_commands(list(CONTROLLER_SETTING_KEYS.values()))
+        found = parse_setting_lines(result.response_lines)
+        values = {name: found.get(key.lstrip("$")) for name, key in CONTROLLER_SETTING_KEYS.items()}
+        if any(value is None for value in values.values()):
+            return None
+        live_board = self._live_board_identity()
+        if live_board is not None and ("TinyBee" not in live_board or "XXYYZ" not in live_board):
+            # A panicked board runs FluidNC's built-in default (1000 x 1000 travel, no pins):
+            # adopting that as the canvas would pass drawings the machine cannot reach.
+            return None
+        read = {name: value for name, value in values.items() if value is not None}
+        # The canvas is whatever the board says its travel is; every later check reads this.
+        self.plotter_settings = replace(
+            self.plotter_settings, machine_x_travel_mm=read["x_travel"], machine_y_travel_mm=read["y_travel"]
+        )
+        return read
+
+    def write_controller_settings(self, values: dict[str, float]) -> tuple[bool, str]:
+        """Change the board's XY acceleration / max travel and save its config file.
+
+        Order matters: back up the running config first (no backup, no write), then set,
+        then `$CD=<$Config/Filename>` so the change survives a reboot, then read back.
+        """
+        if not self._manual_control_allowed("write controller settings"):
+            return False, "Refused: the plotter is printing"
+        unknown = set(values) - set(CONTROLLER_SETTING_KEYS)
+        if unknown or any(value <= 0 for value in values.values()):
+            return False, f"Refused: invalid settings {values}"
+        transport = self.transport_factory(self.plotter_settings)
+        dump = transport.send_command("$CD", wait_for_ok=True)
+        if not any(line.strip().startswith("board:") for line in dump.response_lines):
+            return False, "Refused: could not read the running config to back it up"
+        folder = self.plotter_settings.spool_root.parent / "logs" / "fluidnc_backup"
+        folder.mkdir(parents=True, exist_ok=True)
+        backup = folder / f"running_{datetime.now(tz=UTC).strftime('%Y%m%dT%H%M%SZ')}.yaml"
+        backup.write_text("\n".join(dump.response_lines) + "\n", encoding="utf-8")
+        filename_reply = transport.send_commands(["$Config/Filename"])
+        match = re.search(r"Config/Filename=(\S+)", "\n".join(filename_reply.response_lines))
+        if match is None:
+            return False, f"Refused: board did not report its config file name (backup {backup.name})"
+        set_result = transport.send_commands(
+            [f"{CONTROLLER_SETTING_KEYS[name]}={value:g}" for name, value in values.items()]
+        )
+        if not set_result.ok or any(is_failure_response(line) for line in set_result.response_lines):
+            return False, f"Board refused the change: {set_result.message} (backup {backup.name})"
+        transport.send_command(f"$CD={match[1]}", wait_for_ok=True)
+        readback = self.read_controller_settings()
+        wrong = {
+            name: (value, (readback or {}).get(name))
+            for name, value in values.items()
+            if readback is None or abs(readback[name] - value) > 0.01
+        }
+        message = (
+            f"Saved to {match[1]} (backup {backup.name})"
+            if not wrong
+            else f"Read back differs: {wrong} (backup {backup.name})"
+        )
+        append_log("plotter", f"Controller settings {values}: {message}", settings=self.settings)
+        return not wrong, message
+
     def restart_fluidnc_board(self) -> ComponentState:
         """Manual RESTART BOARD button: $Bye reboot to clear the post-panic fallback config."""
         if not self._manual_control_allowed("restart board"):
@@ -1003,8 +1184,7 @@ class MachineService:
                 return offset
             # Right after a reboot the status line carries no WCO; $# always lists G54.
             reply = self.transport_factory(self.plotter_settings).send_commands(["$#"]).message
-            match = re.search(r"\[G54:(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\]", reply)
-            return (float(match[1]), float(match[2]), float(match[3])) if match else None
+            return _g54_offset(reply)
         except Exception:  # noqa: BLE001
             return None
 

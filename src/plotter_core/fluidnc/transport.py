@@ -7,6 +7,7 @@ import socket
 import subprocess
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager, suppress
@@ -17,8 +18,15 @@ from pathlib import Path
 import httpx
 
 from nejedraw_common.config import PlotterSettings, ensure_dir
+from nejedraw_common.logging import append_log
 from nejedraw_common.models import FluidNCCommandResult, FluidNCControllerState, FluidNCProbeResult, FluidNCState
 
+# Silence after which a print line's missing ok is investigated with a status query.
+LATE_OK_WINDOW_SECONDS = 1.0
+LOST_OK_PROBE_SECONDS = 3.0
+IDENTITY_TTL_SECONDS = 30.0
+_RESENDABLE_RE = re.compile(r"\s*G0*[014]\b", re.IGNORECASE)
+_RELATIVE_RE = re.compile(r"\s*G91\b", re.IGNORECASE)
 STATUS_RE = re.compile(r"<([^|>]+)(?:\|([^>]*))?>")
 
 # GRBL/FluidNC serial RX ring-buffer size in bytes; the char-counting streaming
@@ -43,6 +51,27 @@ class _Board:
         self.stream_http_online = False
         self.last_status = ""
         self.last_probe: tuple[float, str, FluidNCProbeResult] | None = None  # (monotonic, host, result)
+        # The stream's last bytes each way, kept so a lost ok can be dumped with its context.
+        self.trace: deque[tuple[float, str, str]] = deque(maxlen=400)
+        # $CD is ~200 lines: one panic read it 6 times in 7 s, a dump file each time.
+        self.identity: tuple[float, str, str | None] | None = None  # (monotonic, host, board)
+
+    def record(self, direction: str, text: str) -> None:
+        self.trace.append((time.time(), direction, text))
+
+    def dump_trace(self, reason: str, folder: Path) -> Path | None:
+        """Write the stream's recent traffic to `folder`; evidence for a lost ok."""
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"lost_ok_{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}.txt"
+            rows = [
+                f"{time.strftime('%H:%M:%S', time.gmtime(t))}.{int(t * 1000) % 1000:03d} {d} {text!r}"
+                for t, d, text in list(self.trace)  # a copy: the GUI thread appends while we write
+            ]
+            path.write_text(reason + "\n\n" + "\n".join(rows) + "\n", encoding="utf-8")
+            return path
+        except Exception:  # noqa: BLE001 -- evidence must never cost the print it documents
+            return None
 
     def note(self, text: str) -> None:
         for match in STATUS_RE.finditer(text):
@@ -287,7 +316,8 @@ class FluidNCTransport:
     def _probe_from_stream(self, result: FluidNCProbeResult, stream: socket.socket) -> FluidNCProbeResult:
         """Status during a print, from the stream's own connection: no new socket."""
         with suppress(OSError):
-            stream.sendall(b"?")  # realtime: the board picks it out between line bytes
+            stream.sendall(b"?")
+            BOARD.record("tx", "? (poll)")  # realtime: the board picks it out between line bytes
         result.http_online = BOARD.stream_http_online
         result.telnet_online = True
         controller = parse_status_response(BOARD.last_status) if BOARD.last_status else FluidNCControllerState()
@@ -349,11 +379,29 @@ class FluidNCTransport:
         # deliver its terminating "ok" inside the ack window, so ok=False is normal here even
         # when the dump arrived intact. Verified against the real board -- gating on ok made
         # this return None on a perfectly healthy controller.
+        host = self.settings.fluidnc_telnet_host
+        cached = BOARD.identity
+        if cached is not None and cached[1] == host and time.monotonic() - cached[0] < IDENTITY_TTL_SECONDS:
+            return cached[2]
+        board = self._read_board_identity_now()
+        BOARD.identity = (time.monotonic(), host, board)
+        return board
+
+    def _read_board_identity_now(self) -> str | None:
         result = self.send_command("$CD", wait_for_ok=True)
         for line in result.response_lines:
             stripped = line.strip()
             if stripped.startswith("board:"):
-                return stripped.removeprefix("board:").strip()
+                board = stripped.removeprefix("board:").strip()
+                if "TinyBee" not in board:
+                    # 2026-12-09 17:13 read "None" from a board that had just moved normally, and
+                    # the $Bye that followed cost the homing. Keep the dump that said so.
+                    folder = self.settings.spool_root.parent / "logs" / "fluidnc_resets"
+                    with suppress(OSError):
+                        folder.mkdir(parents=True, exist_ok=True)
+                        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+                        (folder / f"cd_dump_{stamp}.txt").write_text("\n".join(result.response_lines) + "\n")
+                return board
         return None
 
     def send_realtime(self, byte_command: str | bytes) -> FluidNCCommandResult:
@@ -415,6 +463,7 @@ class FluidNCTransport:
 
         The reboot loses the position reference: callers must require homing.
         """
+        BOARD.identity = None  # the board about to boot may be running a different config
         result = self.send_command("$Bye", wait_for_ok=False)
         if not result.ok:
             return result
@@ -471,14 +520,18 @@ class FluidNCTransport:
                         should_stop=should_stop,
                     )
             else:
+                # Absolute coordinates make a G0/G1/G4 safe to send twice; a relative move is not.
+                absolute = not any(_RELATIVE_RE.match(line) for line in commands)
                 for index, line in enumerate(commands, start=1):
                     if should_stop is not None and should_stop():
                         stopped_early = True
                         break
-                    result = self._send_regular_command_on_connection(
+                    result = self._stream_line(
                         conn,
                         line,
                         timeout_seconds=self.settings.fluidnc_ack_timeout_seconds,
+                        resendable=absolute and bool(_RESENDABLE_RE.match(line)),
+                        where=f"{sheet_id} line {index}",
                     )
                     if not result.ok:
                         raise RuntimeError(f"FluidNC rejected line {index}: {line} :: {result.message}")
@@ -653,17 +706,117 @@ class FluidNCTransport:
                 return match.group(0)
         raise TimeoutError("Timed out waiting for FluidNC status response")
 
+    def _stream_line(
+        self, conn: socket.socket, line: str, *, timeout_seconds: float, resendable: bool, where: str
+    ) -> FluidNCCommandResult:
+        """Send one print line and wait for its ok, surviving an ok the board never delivers.
+
+        Since May, 13 prints died on "Timed out waiting for ok" with the board Idle at the
+        position the unacknowledged line commands: it ran the line, the reply was lost. So
+        after LOST_OK_PROBE_SECONDS of silence this asks for status on the same socket:
+        - Run/Jog/Home: the board is working (a full planner holds back the ok); keep waiting.
+        - Hold: the operator paused (E-STOP is a feed hold); wait for RESUME, however long.
+        - Alarm: the line will never be acknowledged; fail now with the real reason.
+        - Idle with the line still unacknowledged: the ok (or the line) was lost. Send it
+          again -- with absolute coordinates a repeated G0/G1/G4 lands where it already is.
+          Idle again after the resend: the board has the line either way; carry on.
+        Only silence with no status at all for `timeout_seconds` still fails the print.
+        """
+        conn.sendall((line.rstrip() + "\n").encode("utf-8"))
+        BOARD.record("tx", line)
+        lines: list[str] = []
+        pending = ""
+        resent = False
+        sent_at = last_heard = next_probe = time.monotonic()
+        next_probe += LOST_OK_PROBE_SECONDS
+        while time.monotonic() - last_heard < timeout_seconds:
+            now = time.monotonic()
+            if now >= next_probe:
+                conn.sendall(b"?")
+                BOARD.record("tx", "?")
+                next_probe = now + LOST_OK_PROBE_SECONDS
+            chunk = self._recv_text(conn, timeout_seconds=0.5)
+            if not chunk:
+                continue
+            *complete, pending = (pending + chunk).replace("\r", "\n").split("\n")
+            for index, raw_line in enumerate(complete):
+                text = raw_line.strip()
+                if not text:
+                    continue
+                if not text.startswith("<"):
+                    lines.append(text)
+                    if text.lower() == "ok":
+                        if resent:
+                            self._swallow_late_ok(conn, "\n".join([*complete[index + 1 :], pending]))
+                        return FluidNCCommandResult(ok=True, command=line, response_lines=lines)
+                    if is_failure_response(text):
+                        return FluidNCCommandResult(ok=False, command=line, response_lines=lines, error=text)
+                    continue
+                state = parse_status_response(text).state
+                if state in (FluidNCState.RUN, FluidNCState.JOG, FluidNCState.HOME, FluidNCState.HOLD):
+                    last_heard = time.monotonic()
+                elif state == FluidNCState.ALARM:
+                    append_log("plotter", f"FluidNC in Alarm at {where}: {text}", level="error")
+                    return FluidNCCommandResult(
+                        ok=False, command=line, response_lines=[*lines, text], error=f"FluidNC in Alarm at {where}"
+                    )
+                elif state == FluidNCState.IDLE and time.monotonic() - sent_at >= LOST_OK_PROBE_SECONDS:
+                    if resent or not resendable:
+                        if resent:
+                            append_log(
+                                "plotter", f"FluidNC ok lost twice at {where}; board idle, continuing", level="warning"
+                            )
+                            return FluidNCCommandResult(ok=True, command=line, response_lines=[*lines, "ok (assumed)"])
+                        continue  # not safe to repeat: let the timeout decide, as before
+                    dump = BOARD.dump_trace(f"ok lost at {where}: {line}", self._trace_folder())
+                    append_log(
+                        "plotter",
+                        f"FluidNC ok lost at {where}; board idle, resending: {line}; traffic saved to {dump}",
+                        level="warning",
+                    )
+                    conn.sendall((line.rstrip() + "\n").encode("utf-8"))
+                    BOARD.record("tx", f"{line} (resend)")
+                    resent, sent_at, last_heard = True, time.monotonic(), time.monotonic()
+        dump = BOARD.dump_trace(f"no reply at {where}: {line}", self._trace_folder())
+        append_log("plotter", f"FluidNC silent at {where}; traffic saved to {dump}", level="error")
+        return FluidNCCommandResult(
+            ok=False, command=line, response_lines=lines, error=f"Timed out waiting for ok after {line}"
+        )
+
+    def _swallow_late_ok(self, conn: socket.socket, pending: str) -> None:
+        """After a resend the board may answer twice: the late ok of the first send, then
+        the resend's. Taken as the next line's ok, the second one put the stream a line
+        ahead, so progress and the pause point were off by one. Nothing else is in flight
+        yet, so any ok in this short window belongs to this line.
+        """
+        deadline = time.monotonic() + LATE_OK_WINDOW_SECONDS
+        while time.monotonic() < deadline:
+            *complete, pending = pending.replace("\r", "\n").split("\n")
+            if any(text.strip().lower() == "ok" for text in complete):
+                BOARD.record("rx", "ok (late, swallowed)")
+                return
+            pending += self._recv_text(conn, timeout_seconds=0.2)
+
+    def _trace_folder(self) -> Path:
+        return self.settings.spool_root.parent / "logs" / "fluidnc_lost_ok"
+
     def _send_regular_command_on_connection(
         self, conn: socket.socket, command: str, *, timeout_seconds: float
     ) -> FluidNCCommandResult:
         conn.sendall((command.rstrip() + "\n").encode("utf-8"))
         lines: list[str] = []
+        # A recv can end mid-line ("...>\r\no" then "k\r\n"), and once status reports flow
+        # during a print it does: splitting each chunk on its own lost an "ok", the stream
+        # waited out its timeout and the print failed (2026-12-09, line 2207). Only complete
+        # lines are judged; the tail waits for the next chunk.
+        pending = ""
         deadline = time.monotonic() + timeout_seconds
         while time.monotonic() < deadline:
             chunk = self._recv_text(conn, timeout_seconds=max(0.1, min(0.5, deadline - time.monotonic())))
             if not chunk:
                 continue
-            for raw_line in chunk.replace("\r", "\n").split("\n"):
+            *complete, pending = (pending + chunk).replace("\r", "\n").split("\n")
+            for raw_line in complete:
                 line = raw_line.strip()
                 if not line:
                     continue
@@ -704,6 +857,7 @@ class FluidNCTransport:
                 text = data.decode("utf-8", "replace")
                 if conn is BOARD.stream_conn:
                     BOARD.note(text)
+                    BOARD.record("rx", text)
                 return text
             except TimeoutError:
                 return ""
