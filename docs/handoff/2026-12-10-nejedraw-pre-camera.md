@@ -13,7 +13,7 @@ Status table: `reports/2026-12-09_NEJEDRAW_GAPS_FIXES_ROADMAP.md` (Part 1 status
 4. At the machine: measure rails vs 255 x 440 mm; watch header X/Y/Z move during next print.
 5. Pen profile "go": live feeds (draw 1000 / travel 4000 / Z 1500) differ from saved; user
    to SAVE AS PROFILE or re-apply.
-6. Uncommitted on purpose: `logs/fluidnc_resets/*`, `logs/fluidnc_backup/*` (board evidence).
+6. Board evidence (`logs/fluidnc_resets/*`, `logs/fluidnc_backup/*`) was committed by the session-end script in ce5bc04.
 
 ## Decisions this session
 - Pen profiles store depth as pulses (`z_bottom_soft_us`, `z_load_us`); old mm Z keys are
