@@ -367,6 +367,7 @@ class FluidNCProbeResult:
             "telnet_port": self.telnet_port,
             "controller_state": self.controller.state.value,
             "machine_position": self.controller.machine_position,
+            "work_offset": self.controller.work_offset,
             "feed_rate": self.controller.feed_rate,
             "spindle_speed": self.controller.spindle_speed,
             "overrides": self.controller.overrides,

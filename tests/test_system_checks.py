@@ -150,59 +150,17 @@ def test_system_check_validates_tinybee_hardware_config(tmp_path: Path) -> None:
     assert any(check.name == "tinybee hardware" and check.level == SystemCheckLevel.OK for check in result.checks)
 
 
-def test_system_check_blocks_layout_larger_than_tinybee_travel(tmp_path: Path) -> None:
-    settings = _plotter_settings(tmp_path)
-    _write_tinybee_config(settings.tinybee_config_path, x_travel=200.0)
-    service = SystemCheckService(
-        supervisor_settings=OracleSupervisorSettings(runtime_db_path=tmp_path / "runtime" / "oracle.sqlite3"),
-        plotter_settings=settings,
-        uploader_settings=UploaderSettings(session_root=tmp_path / "sessions"),
-        firebase_settings=FirebaseSettings(
-            project_id="", storage_bucket="", credentials_path=tmp_path / "missing.json"
-        ),
-        fluidnc_checker=lambda timeout: (True, "Idle"),
-    )
-
-    result = service.run(
-        mode=SystemMode.TEST,
-        gui_settings=GuiSettings(system_mode=SystemMode.TEST.value, sheet_width_mm=250.0, sheet_height_mm=440.0),
-    )
-
-    assert any(check.name == "tinybee hardware" and check.level == SystemCheckLevel.CRITICAL for check in result.checks)
-
-
-def test_tinybee_check_counts_work_zero_offset_against_travel(tmp_path: Path) -> None:
-    """A 440mm sheet does not fit in 440mm of travel once work zero is at Y5.
-
-    Regression: the check compared sheet size against raw travel and ignored the G54
-    offset, so it passed a setup whose G-code reached 443.2mm on a 440mm axis -- i.e.
-    straight into the Y limit switch, mid-sheet.
-    """
+def test_tinybee_check_never_gates_on_the_paper_size(tmp_path: Path) -> None:
+    """2026-12-09: a 150mm drawing was refused twice over the paper -- first as "sheet from
+    work zero", then as "sheet off the canvas". The drawing on the canvas is the only gate."""
     settings = _plotter_settings(tmp_path)
     _write_tinybee_config(settings.tinybee_config_path, x_travel=255.0, y_travel=440.0)
-    gui_settings = GuiSettings(sheet_width_mm=250.0, sheet_height_mm=440.0)
+    gui_settings = GuiSettings(sheet_width_mm=300.0, sheet_height_mm=300.0, sheet_x_mm=55.0)
 
-    without_offset = SystemCheckService(
-        supervisor_settings=OracleSupervisorSettings(runtime_db_path=tmp_path / "oracle.sqlite3"),
-        plotter_settings=settings,
-        uploader_settings=UploaderSettings(session_root=tmp_path / "sessions", public_root=tmp_path / "public"),
-        firebase_settings=FirebaseSettings(),
-        work_offset_provider=lambda: None,
-    ).run(mode=SystemMode.TEST, gui_settings=gui_settings)
-    tinybee = next(c for c in without_offset.checks if c.name == "tinybee hardware")
+    result = _service(tmp_path, settings).run(mode=SystemMode.TEST, gui_settings=gui_settings)
+
+    tinybee = next(c for c in result.checks if c.name == "tinybee hardware")
     assert tinybee.level != SystemCheckLevel.CRITICAL
-
-    with_offset = SystemCheckService(
-        supervisor_settings=OracleSupervisorSettings(runtime_db_path=tmp_path / "oracle.sqlite3"),
-        plotter_settings=settings,
-        uploader_settings=UploaderSettings(session_root=tmp_path / "sessions", public_root=tmp_path / "public"),
-        firebase_settings=FirebaseSettings(),
-        work_offset_provider=lambda: (5.0, 5.0, 0.0),
-    ).run(mode=SystemMode.TEST, gui_settings=gui_settings)
-    tinybee = next(c for c in with_offset.checks if c.name == "tinybee hardware")
-    assert tinybee.level == SystemCheckLevel.CRITICAL
-    assert "usable Y travel" in tinybee.message
-    assert "work zero Y5.0" in tinybee.message
 
 
 def _service(tmp_path: Path, settings: PlotterSettings, **kwargs: object) -> SystemCheckService:

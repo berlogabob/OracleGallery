@@ -4,6 +4,7 @@ import os
 import socket
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -703,3 +704,198 @@ def test_a_second_program_cannot_claim_the_board(tmp_path: Path) -> None:
         module._CLAIM.pop().close()  # type: ignore[attr-defined]
     module.claim_board("neje-draw", lock)  # free again once the holder is gone
     module._CLAIM.pop().close()  # type: ignore[attr-defined]
+
+
+def test_an_ok_split_across_two_reads_still_acks_the_line(tmp_path: Path) -> None:
+    """A status report mid-print can leave "o" at the end of one recv and "k" in the next."""
+
+    class SplitSocket:
+        def __init__(self) -> None:
+            self.chunks = [b"<Run|MPos:1.000,2.000,3.000|FS:0,0>\r\no", b"k\r\n"]
+
+        def sendall(self, _data: bytes) -> None:
+            pass
+
+        def gettimeout(self) -> float:
+            return 1.0
+
+        def settimeout(self, _value: float) -> None:
+            pass
+
+        def recv(self, _size: int) -> bytes:
+            return self.chunks.pop(0) if self.chunks else b""
+
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    result = transport._send_regular_command_on_connection(SplitSocket(), "G1 Z-12.5", timeout_seconds=2.0)  # type: ignore[arg-type]
+    assert result.ok, result.message
+
+
+class _ScriptedBoard:
+    """A stream socket whose replies are decided per send: `reply(data) -> bytes to queue`."""
+
+    def __init__(self, reply: Callable[[bytes], bytes]) -> None:
+        self.reply, self.sent, self.inbox = reply, [], b""
+
+    def sendall(self, data: bytes) -> None:
+        self.sent.append(data)
+        self.inbox += self.reply(data)
+
+    def gettimeout(self) -> float:
+        return 0.05
+
+    def settimeout(self, _value: float) -> None:
+        pass
+
+    def recv(self, _size: int) -> bytes:
+        if not self.inbox:
+            time.sleep(0.01)
+            raise TimeoutError
+        data, self.inbox = self.inbox, b""
+        return data
+
+
+def test_a_lost_ok_on_an_idle_board_is_recovered_by_resending_the_line(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """13 prints since May died with the board Idle at the unacknowledged line's position."""
+    monkeypatch.setattr("plotter_core.fluidnc.transport.LOST_OK_PROBE_SECONDS", 0.05)
+    moves: list[bytes] = []
+
+    def reply(data: bytes) -> bytes:
+        if data == b"?":
+            return b"<Idle|MPos:1.000,2.000,-12.500|FS:0,0>\r\n"
+        moves.append(data)
+        return b"" if len(moves) == 1 else b"ok\r\n"  # the first ok never arrives
+
+    board = _ScriptedBoard(reply)
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    result = transport._stream_line(board, "G1 Z-12.500 F1500.00", timeout_seconds=2.0, resendable=True, where="t")  # type: ignore[arg-type]
+    assert result.ok and moves == [b"G1 Z-12.500 F1500.00\n"] * 2
+
+
+class _OneLineAtATimeBoard(_ScriptedBoard):
+    """Delivers one reply line per recv, so a late ok arrives after the one before it."""
+
+    def recv(self, _size: int) -> bytes:
+        if not self.inbox:
+            time.sleep(0.01)
+            raise TimeoutError
+        head, sep, rest = self.inbox.partition(b"\n")
+        self.inbox = rest
+        return head + sep
+
+
+def test_a_late_ok_after_a_resend_is_not_taken_as_the_next_lines_ok(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The first send's ok arrives late, after the resend's: the stream went a line ahead."""
+    monkeypatch.setattr("plotter_core.fluidnc.transport.LOST_OK_PROBE_SECONDS", 0.05)
+    moves: list[bytes] = []
+
+    def reply(data: bytes) -> bytes:
+        if data == b"?":
+            return b"<Idle|MPos:1.000,2.000,0.000|FS:0,0>\r\n"
+        moves.append(data)
+        if len(moves) == 1:
+            return b""
+        if len(moves) == 2:
+            return b"ok\r\nok\r\n"  # the resend's ok, then the late one
+        return b"error:9\r\n"  # the next line's own answer
+
+    board = _OneLineAtATimeBoard(reply)
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    first = transport._stream_line(board, "G1 X1", timeout_seconds=2.0, resendable=True, where="t")  # type: ignore[arg-type]
+    second = transport._stream_line(board, "G1 X2", timeout_seconds=2.0, resendable=True, where="t")  # type: ignore[arg-type]
+    assert first.ok
+    assert not second.ok and second.error == "error:9"
+
+
+def test_a_line_that_is_unsafe_to_repeat_still_times_out(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("plotter_core.fluidnc.transport.LOST_OK_PROBE_SECONDS", 0.05)
+    board = _ScriptedBoard(lambda data: b"<Idle|MPos:0.000,0.000,0.000|FS:0,0>\r\n" if data == b"?" else b"")
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    result = transport._stream_line(board, "G92 X0", timeout_seconds=0.4, resendable=False, where="t")  # type: ignore[arg-type]
+    assert not result.ok and "Timed out" in result.message
+    assert board.sent.count(b"G92 X0\n") == 1
+
+
+def test_a_moving_board_is_not_a_stall(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A full planner holds the ok back while a long move runs; Run status keeps the line alive."""
+    monkeypatch.setattr("plotter_core.fluidnc.transport.LOST_OK_PROBE_SECONDS", 0.05)
+    started = time.monotonic()
+
+    def reply(data: bytes) -> bytes:
+        if data != b"?":
+            return b""
+        return b"ok\r\n" if time.monotonic() - started > 0.6 else b"<Run|MPos:5.000,5.000,0.000|FS:3000,0>\r\n"
+
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    result = transport._stream_line(_ScriptedBoard(reply), "G1 X100", timeout_seconds=0.3, resendable=True, where="t")  # type: ignore[arg-type]
+    assert result.ok
+
+
+def test_a_held_board_waits_for_resume_instead_of_timing_out(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """E-STOP is a feed hold; RESUME after 10 s used to find the stream already failed."""
+    monkeypatch.setattr("plotter_core.fluidnc.transport.LOST_OK_PROBE_SECONDS", 0.05)
+    started = time.monotonic()
+
+    def reply(data: bytes) -> bytes:
+        if data != b"?":
+            return b""
+        return b"ok\r\n" if time.monotonic() - started > 0.6 else b"<Hold:0|MPos:5.000,5.000,0.000|FS:0,0>\r\n"
+
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    result = transport._stream_line(_ScriptedBoard(reply), "G1 X100", timeout_seconds=0.3, resendable=True, where="t")  # type: ignore[arg-type]
+    assert result.ok
+
+
+def test_an_alarm_fails_the_line_at_once_with_the_reason(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("plotter_core.fluidnc.transport.LOST_OK_PROBE_SECONDS", 0.05)
+    board = _ScriptedBoard(lambda data: b"<Alarm|MPos:0.000,0.000,0.000|FS:0,0>\r\n" if data == b"?" else b"")
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    started = time.monotonic()
+    result = transport._stream_line(board, "G1 X1", timeout_seconds=5.0, resendable=True, where="t")  # type: ignore[arg-type]
+    assert not result.ok and "Alarm" in result.message
+    assert time.monotonic() - started < 2.0
+    assert board.sent.count(b"G1 X1\n") == 1  # never resent into an alarm
+
+
+def test_an_ok_lost_twice_on_an_idle_board_is_assumed(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr("plotter_core.fluidnc.transport.LOST_OK_PROBE_SECONDS", 0.05)
+    board = _ScriptedBoard(lambda data: b"<Idle|MPos:0.000,0.000,0.000|FS:0,0>\r\n" if data == b"?" else b"")
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    result = transport._stream_line(board, "G1 X1", timeout_seconds=2.0, resendable=True, where="t")  # type: ignore[arg-type]
+    assert result.ok and "ok (assumed)" in result.response_lines
+    assert board.sent.count(b"G1 X1\n") == 2
+
+
+def test_dumping_the_trace_survives_a_concurrent_append(tmp_path: Path) -> None:
+    from plotter_core.fluidnc.transport import BOARD
+
+    for index in range(300):
+        BOARD.record("tx", f"G1 X{index}")
+    stop = threading.Event()
+
+    def append() -> None:
+        while not stop.is_set():
+            BOARD.record("rx", "ok")
+
+    writer = threading.Thread(target=append)
+    writer.start()
+    try:
+        for _ in range(20):
+            assert BOARD.dump_trace("test", tmp_path) is not None
+    finally:
+        stop.set()
+        writer.join()
+
+
+def test_the_board_identity_is_read_once_per_half_minute(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """One panic read $CD six times in seven seconds and wrote a dump file each time."""
+    transport = FluidNCTransport(PlotterSettings(spool_root=tmp_path, fluidnc_http_url=""))
+    reads: list[str] = []
+
+    def send_command(command, **_kwargs):  # type: ignore[no-untyped-def]
+        reads.append(command)
+        return FluidNCCommandResult(ok=True, command=command, response_lines=["board: None"])
+
+    monkeypatch.setattr(transport, "send_command", send_command)
+    assert [transport.read_board_identity() for _ in range(6)] == ["None"] * 6
+    assert reads == ["$CD"]
+    assert len(list((tmp_path.parent / "logs" / "fluidnc_resets").glob("cd_dump_*"))) == 1

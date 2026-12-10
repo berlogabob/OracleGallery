@@ -35,7 +35,6 @@ class SystemCheckService:
         uploader_settings: UploaderSettings | None = None,
         firebase_settings: FirebaseSettings | None = None,
         fluidnc_checker: Callable[[float], tuple[bool, str]] | None = None,
-        work_offset_provider: Callable[[], tuple[float, float, float] | None] | None = None,
         board_identity_provider: Callable[[], str | None] | None = None,
         # Called with the live board string each time the controller is found running its
         # built-in fallback config. Optional so the existing constructors keep working;
@@ -52,7 +51,6 @@ class SystemCheckService:
         self.uploader_settings = uploader_settings or UploaderSettings()
         self.firebase_settings = firebase_settings or FirebaseSettings()
         self.fluidnc_checker = fluidnc_checker
-        self.work_offset_provider = work_offset_provider
         self.board_identity_provider = board_identity_provider
         self.on_fallback_config = on_fallback_config
         self.z_servo_pulse_provider = z_servo_pulse_provider
@@ -185,34 +183,14 @@ class SystemCheckService:
                 f"Telnet port {int(telnet_port)} does not match sender port {self.plotter_settings.fluidnc_telnet_port}"
             )
 
-        x_travel = _float_value(values.get("/axes/X/max_travel_mm"), 0)
-        y_travel = _float_value(values.get("/axes/Y/max_travel_mm"), 0)
+        # The canvas: the board's live travel once read (MachineService.read_controller_settings),
+        # otherwise the configured default. The JSON snapshot goes stale when the GUI changes it.
+        x_travel = self.plotter_settings.machine_x_travel_mm
+        y_travel = self.plotter_settings.machine_y_travel_mm
         z_travel = _float_value(values.get("/axes/Z/max_travel_mm"), 0)
-        # Work zero consumes travel: a sheet starting at G54 (5, 5) has 5mm less room on
-        # each axis. Comparing sheet size against raw travel passed a setup that would
-        # have driven past the Y limit switch mid-sheet.
-        offset_x, offset_y = 0.0, 0.0
-        if self.work_offset_provider is not None:
-            work_offset = self.work_offset_provider()
-            if work_offset is not None:
-                offset_x, offset_y = max(0.0, work_offset[0]), max(0.0, work_offset[1])
-        usable_x = x_travel - offset_x
-        usable_y = y_travel - offset_y
-        offset_note_x = f" from work zero X{offset_x:.1f}" if offset_x else ""
-        offset_note_y = f" from work zero Y{offset_y:.1f}" if offset_y else ""
-        # Sheet-from-work-zero only makes sense when work zero is the drawing's top-left; for
-        # other anchors the print path checks the real moves against travel (travel_problem).
-        top_left = gui_settings.work_zero_anchor == "top_left"
-        if top_left and usable_x < gui_settings.sheet_width_mm:
-            problems.append(
-                f"sheet width {gui_settings.sheet_width_mm:.1f}mm exceeds "
-                f"{usable_x:.1f}mm of usable X travel{offset_note_x}"
-            )
-        if top_left and usable_y < gui_settings.sheet_height_mm:
-            problems.append(
-                f"sheet height {gui_settings.sheet_height_mm:.1f}mm exceeds "
-                f"{usable_y:.1f}mm of usable Y travel{offset_note_y}"
-            )
+        # No paper-size gate here. Whether a print fits is the drawing, placed by its anchor at
+        # work zero, against the canvas -- checked on the real moves at print time
+        # (travel_problem). Gating on the paper refused a 150mm drawing that fit the canvas.
         if abs(z_travel - 25.0) > 0.5:
             warnings.append(f"Z travel is {z_travel:.1f}mm; expected 25mm servo travel")
 

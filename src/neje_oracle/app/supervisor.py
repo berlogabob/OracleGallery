@@ -188,7 +188,6 @@ class SupervisorService(MachineService):
             uploader_settings=self.uploader_settings,
             firebase_settings=self.firebase_settings,
             fluidnc_checker=self._system_check_fluidnc,
-            work_offset_provider=self._current_work_offset,
             board_identity_provider=self._live_board_identity,
             on_fallback_config=self._record_fallback_config,
         )

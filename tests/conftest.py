@@ -37,6 +37,11 @@ os.environ["NEJE_ORACLE_LOGS_ROOT"] = str(_SANDBOX / "logs")
 # save_gui_settings() writes this file. Unsandboxed, any test that persists settings
 # overwrites the operator's live machine calibration (sheet size, feeds, Z heights).
 os.environ["NEJE_GUI_SETTINGS_PATH"] = str(_SANDBOX / "runtime" / "gui_settings.json")
+# .env points at the real board. A test that probes without a fake transport must get
+# "connection refused" here, not a socket into a print in progress.
+os.environ["NEJE_PLOTTER_FLUIDNC_TELNET_HOST"] = "127.0.0.1"
+os.environ["NEJE_PLOTTER_FLUIDNC_HOST"] = "127.0.0.1"
+os.environ["NEJE_PLOTTER_FLUIDNC_HTTP_URL"] = ""
 
 
 def pytest_report_header() -> str:
@@ -49,6 +54,10 @@ def _fresh_board_probe_cache() -> None:
     from plotter_core.fluidnc.transport import BOARD  # noqa: PLC0415
 
     BOARD.last_probe = None
+    BOARD.identity = None
+    from neje_oracle.blocks.gui.context import _SHARED_SETTINGS  # noqa: PLC0415
+
+    _SHARED_SETTINGS.clear()  # one GuiSettings per process; each test is its own process
 
 
 @pytest.fixture(autouse=True)
