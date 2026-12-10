@@ -113,6 +113,7 @@ def parse_setting_lines(lines: list[str]) -> dict[str, float]:
 _STOP_PRINT = threading.Event()
 # Process-wide: two PRINT presses (double click, two tabs) both passed preflight, because
 # the stream only starts after the G-code is built; the second then failed over the first.
+MAX_TRAVEL_GROWTH = 1.1
 _PRINT_JOB = threading.Lock()
 
 
@@ -1009,6 +1010,18 @@ class MachineService:
         unknown = set(values) - set(CONTROLLER_SETTING_KEYS)
         if unknown or any(value <= 0 for value in values.values()):
             return False, f"Refused: invalid settings {values}"
+        # The board's travel becomes the canvas every check trusts, so a typo (3000 for 300)
+        # would pass drawings past the frame. The physical bed is unknown to software; the
+        # last travel the board reported is the best bound, and growing it needs small steps.
+        for name, current in (
+            ("x_travel", self.plotter_settings.machine_x_travel_mm),
+            ("y_travel", self.plotter_settings.machine_y_travel_mm),
+        ):
+            if name in values and values[name] > current * MAX_TRAVEL_GROWTH:
+                return False, (
+                    f"Refused: {name} {values[name]:g} mm is more than {MAX_TRAVEL_GROWTH - 1:.0%} over the board's "
+                    f"{current:g} mm. Measure the rail; raise it in steps if the machine really is larger."
+                )
         transport = self.transport_factory(self.plotter_settings)
         dump = transport.send_command("$CD", wait_for_ok=True)
         if not any(line.strip().startswith("board:") for line in dump.response_lines):

@@ -1120,6 +1120,10 @@ def test_controller_settings_are_backed_up_set_saved_and_read_back(tmp_path: Pat
         False,
         "Refused: invalid settings {'x_accel': -1.0}",
     )
+    # A typo for 300 must not become the canvas.
+    ok, message = supervisor.write_controller_settings({"x_travel": 3000.0})
+    assert not ok and "more than 10% over the board's 255 mm" in message
+    assert board["/axes/x/max_travel_mm"] == 255.0
 
 
 def test_every_probe_carries_the_last_known_work_offset(tmp_path: Path) -> None:
