@@ -8,6 +8,8 @@ that module under the repo's file-size budget.
 from __future__ import annotations
 
 import json
+import math
+import os
 from dataclasses import asdict
 from pathlib import Path
 
@@ -19,6 +21,7 @@ from nejedraw_common.gui_settings import (
     gui_settings_to_plotter_config,
     sync_z_from_pulses,
 )
+from nejedraw_common.logging import append_log
 from nejedraw_common.models import SystemMode
 from nejedraw_common.store import OracleRuntimeStore
 from nejedraw_common.z_positions import PULSE_CEILING_US, PULSE_FLOOR_US, ZPulseRange, pulse_for_z
@@ -32,7 +35,16 @@ def load_gui_settings(path: Path | None = None) -> GuiSettings:
     if not settings_path.exists():
         base.apply_system_mode()
         return base
-    payload = json.loads(settings_path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(settings_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("not a JSON object")
+    except (OSError, ValueError) as exc:
+        # A GUI that will not start needs someone on site; defaults and a kept copy do not.
+        settings_path.replace(settings_path.with_suffix(".corrupt.json"))
+        append_log("gui", f"Settings unreadable ({exc}); kept as .corrupt.json, using defaults", level="error")
+        base.apply_system_mode()
+        return base
     merged = asdict(base)
     if "system_mode" not in payload:
         run_mode = str(payload.get("run_mode", base.run_mode))
@@ -44,6 +56,7 @@ def load_gui_settings(path: Path | None = None) -> GuiSettings:
     merged["xy_acceleration_mm_s2"] = _repair_xy_acceleration(float(merged.get("xy_acceleration_mm_s2", 0.0) or 0.0))
     _migrate_z_pulses(payload, merged)
     _repair_z_pulses(merged)
+    _repair_feeds(merged)
     settings = GuiSettings(**merged)
     settings.apply_system_mode()
     sync_z_from_pulses(settings)
@@ -61,6 +74,16 @@ def _repair_z_pulses(merged: dict) -> None:
     for key in ("z_top_mech_us", "z_top_soft_us", "z_load_us", "z_bottom_soft_us", "z_bottom_mech_us"):
         if not PULSE_FLOOR_US <= int(merged.get(key, 0)) <= PULSE_CEILING_US:
             merged[key] = GUI_DEFAULTS[key]
+
+
+def _repair_feeds(merged: dict) -> None:
+    """A feed of 0, negative, NaN or text becomes G1 F0 / Fnan, which the board refuses mid-job."""
+    for key in ("travel_rate", "draw_rate", "z_feed_mm_min"):
+        try:
+            value = float(merged.get(key, math.nan))
+        except (TypeError, ValueError):
+            value = math.nan
+        merged[key] = value if math.isfinite(value) and value > 0 else GUI_DEFAULTS[key]
 
 
 def _migrate_z_pulses(payload: dict, merged: dict) -> None:
@@ -87,7 +110,10 @@ def save_gui_settings(settings: GuiSettings, path: Path | None = None) -> None:
     settings.xy_acceleration_mm_s2 = _repair_xy_acceleration(settings.xy_acceleration_mm_s2)
     settings_path = path or default_gui_settings_path()
     ensure_parent(settings_path)
-    settings_path.write_text(json.dumps(asdict(settings), indent=2), encoding="utf-8")
+    # Temp file then rename: a crash mid-write left truncated JSON and a GUI that would not start.
+    tmp_path = settings_path.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(asdict(settings), indent=2), encoding="utf-8")
+    os.replace(tmp_path, settings_path)
 
 
 def save_oracle_plotter_config(settings: GuiSettings) -> None:

@@ -224,6 +224,15 @@ class PlotterStore(_SQLiteStore):
             (session_id, status.value, sheet_id, error, datetime.now(tz=UTC).isoformat()),
         )
 
+    def recent_jobs(self, limit: int = 20) -> list[dict[str, str]]:
+        """The newest plot_jobs rows first, as plain dicts."""
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT session_id, status, sheet_id, error, updated_at FROM plot_jobs ORDER BY updated_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def save_runtime_state(self, state: PlotterRuntimeState) -> None:
         self._execute(
             """

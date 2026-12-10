@@ -112,13 +112,34 @@ def test_save_load_round_trip(tmp_path: Path) -> None:
     assert load_pen_profiles(path) == {"mine": dict.fromkeys(PEN_PROFILE_FIELDS, -1.0)}
 
 
-def test_load_clamps_hand_edited_depth_to_servo_travel(tmp_path: Path) -> None:
-    """The file is hand-editable; a past-travel depth must not reach the board."""
+def test_old_millimetre_depths_are_dropped_on_load(tmp_path: Path) -> None:
+    """z_down_mm was derived from the pulses on every save, so a profile's millimetres never
+    held -- and every saved file carries the placeholder -25, the servo's end stop."""
     path = tmp_path / "pens.json"
-    save_pen_profiles({"deep": {"z_down_mm": -26.0}, "high": {"z_down_mm": 1.0}}, path)
-    loaded = load_pen_profiles(path)
-    assert loaded["deep"]["z_down_mm"] == -25.0
-    assert loaded["high"]["z_down_mm"] == 0.0
+    path.write_text(json.dumps({"old": {"draw_rate": 900.0, "z_down_mm": -25.0, "z_fix_mm": -25.0}}), encoding="utf-8")
+    assert load_pen_profiles(path) == {"old": {"draw_rate": 900.0}}
+
+
+def test_a_profile_depth_survives_a_save() -> None:
+    """Switching pens changed the feeds, while the depth snapped back at the next save."""
+    from nejedraw_common.gui_settings import sync_z_from_pulses  # noqa: PLC0415
+
+    tuned = {"z_top_soft_us": 2100, "z_load_us": 2200, "z_bottom_soft_us": 2250, "z_bottom_mech_us": 2400}
+    settings = GuiSettings(**tuned)  # type: ignore[arg-type]
+    sync_z_from_pulses(settings)
+    shallow = settings.z_down_mm
+    apply_pen_profile(settings, "deep", {"deep": {"z_bottom_soft_us": 2300}})
+    sync_z_from_pulses(settings)  # what every save runs
+    assert settings.z_bottom_soft_us == 2300
+    assert settings.z_down_mm < shallow
+
+
+def test_a_profile_depth_past_the_bottom_stop_is_refused() -> None:
+    settings = GuiSettings()
+    before = settings.z_bottom_soft_us
+    with pytest.raises(ValueError, match="unusable Z positions"):
+        apply_pen_profile(settings, "bad", {"bad": {"z_bottom_soft_us": settings.z_bottom_mech_us + 100}})
+    assert settings.z_bottom_soft_us == before
 
 
 def test_unknown_keys_are_dropped_rather_than_fatal(tmp_path: Path) -> None:
@@ -129,9 +150,9 @@ def test_unknown_keys_are_dropped_rather_than_fatal(tmp_path: Path) -> None:
 
 
 def test_shipped_profiles_are_complete() -> None:
-    """Every starter carries every field; a missing one would read as 0 on apply."""
+    """Every starter carries every field but the Z positions, which only a measured pen has."""
     for name, values in STARTER_PROFILES.items():
-        assert set(values) == set(PEN_PROFILE_FIELDS), name
+        assert set(values) == set(PEN_PROFILE_FIELDS) - {"z_bottom_soft_us", "z_load_us"}, name
 
 
 def test_the_starters_are_the_shipped_set(tmp_path: Path) -> None:
@@ -144,27 +165,17 @@ def test_the_starters_are_the_shipped_set(tmp_path: Path) -> None:
     assert load_pen_profiles(tmp_path / "never_saved.json") == STARTER_PROFILES
 
 
-def test_a_z_target_from_a_hand_edited_file_is_clamped(tmp_path: Path) -> None:
-    """z_fix_mm parks the pen about a millimetre off the mechanical end, so it gets the
-    same clamp z_down_mm has: past-travel either trips the soft limit or stalls the servo."""
-    path = tmp_path / "pens.json"
-    save_pen_profiles({"deep": {"z_fix_mm": -40.0}, "high": {"z_fix_mm": 5.0}}, path)
-    loaded = load_pen_profiles(path)
-    assert loaded["deep"]["z_fix_mm"] == -25.0
-    assert loaded["high"]["z_fix_mm"] == 0.0
-
-
 def test_the_pen_fix_position_travels_with_the_pen(tmp_path: Path) -> None:
     """It is captured by SET AS PEN-FIX in the same card as the rest, and it is a property
     of how this pen sits in the holder -- it used to be left behind on every pen switch."""
     path = tmp_path / "pens.json"
-    settings = GuiSettings(z_fix_mm=-12.5)
+    settings = GuiSettings(z_load_us=2150)
     save_pen_profiles({"mine": capture_pen_profile(settings)}, path)
 
-    other = GuiSettings(z_fix_mm=0.0)
+    other = GuiSettings(z_load_us=2200)
     apply_pen_profile(other, "mine", load_pen_profiles(path))
 
-    assert other.z_fix_mm == -12.5
+    assert other.z_load_us == 2150
 
 
 def test_delete_keeps_the_last_profile(tmp_path: Path) -> None:
@@ -225,7 +236,8 @@ def test_apply_touches_only_the_instrument_fields() -> None:
 def test_apply_then_capture_round_trips() -> None:
     settings = GuiSettings()
     apply_pen_profile(settings, "ballpoint")
-    assert capture_pen_profile(settings) == load_pen_profiles()["ballpoint"]
+    starter = load_pen_profiles()["ballpoint"]
+    assert {key: capture_pen_profile(settings)[key] for key in starter} == starter
     assert profile_matches(settings, "ballpoint")
 
 
