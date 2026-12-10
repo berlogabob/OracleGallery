@@ -5,10 +5,14 @@ import inspect
 import json
 import os
 import tempfile
-from collections.abc import Mapping
+import threading
+from collections.abc import Callable, Mapping
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol, cast
+
+from nicegui import run
 
 from nejedraw_common.config import OracleSupervisorSettings, PlotterSettings, _repo_root
 from nejedraw_common.gui_settings import GUI_DEFAULTS, GuiSettings, NumericGuiDefaultKey
@@ -166,6 +170,7 @@ def sheet_minutes(
     return (xy_seconds + pen_seconds) / 60.0
 
 
+
 def estimate_svg_seconds(
     settings: GuiSettings, plotter_settings: PlotterSettings, svg_bytes: bytes
 ) -> tuple[float, float]:
@@ -183,7 +188,38 @@ def estimate_svg_seconds(
 
     Raises ValueError exactly when generate_absolute_svg_gcode does, e.g. an SVG that exceeds
     the operator's configured sheet; callers show that message in place of a cost line.
+
+    Off the main thread (render_card's worker thread) the replay runs in a worker process: it
+    is seconds of pure Python, and from a thread it starved the page's event loop of the GIL
+    until the browser showed "Connection lost" (GRID 1x1 at max, 2026-12-09).
     """
+    return off_gil(_estimate_here, settings, plotter_settings, svg_bytes)
+
+
+def off_gil[T](fn: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:
+    """Run pure-Python CPU work in a worker process when called from a worker thread.
+
+    A thread running it holds the GIL and starves the page's event loop until the browser
+    shows "Connection lost"; a thread waiting on a process does not. On the main thread
+    (tests, startup) and before the pool exists it simply runs here. `fn` and its arguments
+    must be picklable: module-level functions and plain data.
+    """
+    if threading.current_thread() is not threading.main_thread() and run.process_pool is not None:
+        return cpu_pool().submit(fn, *args, **kwargs).result()
+    return fn(*args, **kwargs)
+
+
+def cpu_pool() -> ProcessPoolExecutor:
+    """NiceGUI's worker processes (run.cpu_bound's pool): started with the app, killed on shutdown.
+
+    Our own pool outlived every restart as orphaned workers and hung the server's exit.
+    """
+    if run.process_pool is None:
+        raise RuntimeError("the GUI's process pool starts with the app")
+    return run.process_pool
+
+
+def _estimate_here(settings: GuiSettings, plotter_settings: PlotterSettings, svg_bytes: bytes) -> tuple[float, float]:
     with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as handle:
         handle.write(svg_bytes)
         path = Path(handle.name)
@@ -240,3 +276,48 @@ def format_progress(status: Mapping[str, Any], now: datetime) -> str:
         done = (now + timedelta(seconds=float(eta_seconds))).astimezone().strftime("%H:%M")
         text += f" · ~{minutes} min left · done ~{done}"
     return text
+
+
+def canvas_map_svg(
+    canvas: tuple[float, float],
+    work_zero: tuple[float, float] | None,
+    pen: tuple[float, float] | None,
+    *,
+    drawing: tuple[float, float] | None = None,
+    anchor: tuple[float, float] = (0.0, 0.0),
+    width_px: float = 220.0,
+) -> str:
+    """The machine's travel (the canvas), work zero and the pen, top-left origin, machine mm.
+
+    `drawing` is the strokes' W x H; it is placed so its `anchor` fraction (WORK_ZERO_ANCHORS)
+    sits on work zero, as the print places it, and drawn in danger red when it leaves the canvas.
+    """
+    canvas_w, canvas_h = canvas
+    scale = width_px / canvas_w
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width_px:.0f}" height="{canvas_h * scale + 16:.0f}" '
+        f'viewBox="-2 -14 {canvas_w * scale + 4:.1f} {canvas_h * scale + 16:.1f}" font-family="monospace" font-size="10">',
+        f'<rect x="0" y="0" width="{canvas_w * scale:.1f}" height="{canvas_h * scale:.1f}" '
+        'style="fill:var(--surface);stroke:var(--border)"/>',
+        '<text x="0" y="-4" style="fill:var(--text-mid)">0,0</text>'
+        f'<text x="{canvas_w * scale:.1f}" y="-4" text-anchor="end" style="fill:var(--text-mid)">'
+        f"{canvas_w:g} x {canvas_h:g} mm</text>",
+    ]
+    if work_zero is not None and drawing is not None:
+        left, top = work_zero[0] - anchor[0] * drawing[0], work_zero[1] - anchor[1] * drawing[1]
+        fits = left >= 0 and top >= 0 and left + drawing[0] <= canvas_w and top + drawing[1] <= canvas_h
+        parts.append(
+            f'<rect x="{left * scale:.1f}" y="{top * scale:.1f}" width="{drawing[0] * scale:.1f}" '
+            f'height="{drawing[1] * scale:.1f}" style="fill:none;stroke:var({"--accent" if fits else "--danger"});'
+            'stroke-width:1.5;stroke-dasharray:4 2"/>'
+        )
+    if work_zero is not None:
+        zx, zy = work_zero[0] * scale, work_zero[1] * scale
+        parts.append(
+            f'<path d="M{zx - 5:.1f} {zy:.1f}H{zx + 5:.1f}M{zx:.1f} {zy - 5:.1f}V{zy + 5:.1f}" '
+            'style="fill:none;stroke:var(--warn);stroke-width:1.5"/>'
+        )
+    if pen is not None:
+        parts.append(f'<circle cx="{pen[0] * scale:.1f}" cy="{pen[1] * scale:.1f}" r="3" style="fill:var(--text)"/>')
+    parts.append("</svg>")
+    return "".join(parts)

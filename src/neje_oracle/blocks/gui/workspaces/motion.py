@@ -77,9 +77,11 @@ def _jog_and_zero(ctx: GuiContext) -> None:
             )
         # A real cross. The middle cell used to hold Y-, which put the two Y buttons on the
         # same row as X- and X+ and left the pad reading as four scattered buttons.
+        # Laid out as the operator sees the bed: machine 0,0 is the top-left homing corner and
+        # Y+ moves the pen toward them, so Y- sits on top and Y+ at the bottom.
         with button_pad():
             ui.label("")
-            safe_action_button("Y+", ctx.jog_y_positive)
+            safe_action_button("Y-", ctx.jog_y_negative)
             ui.label("")
             safe_action_button("X-", ctx.jog_x_negative)
             safe_action_button("0", ctx.go_to_work_zero).tooltip(
@@ -87,7 +89,7 @@ def _jog_and_zero(ctx: GuiContext) -> None:
             )
             safe_action_button("X+", ctx.jog_x_positive)
             ui.label("")
-            safe_action_button("Y-", ctx.jog_y_negative)
+            safe_action_button("Y+", ctx.jog_y_positive)
             ui.label("")
         # Same 3-column pad as the jog cross, so every rail button shares one column rule.
         # Homing is routine setup, not a caution action (audit F-022/F-026); the pen pair were
@@ -107,6 +109,7 @@ def _jog_and_zero(ctx: GuiContext) -> None:
             for button in anchor_buttons.values():
                 button.props(remove="color outline").props("flat")
             anchor_buttons[anchor].props(remove="flat").props("color=primary outline")
+            ctx.refresh_canvas_map()
 
         with button_pad():
             for anchor, symbol in zip(WORK_ZERO_ANCHORS, "↖↑↗←•→↙↓↘", strict=True):
@@ -124,3 +127,6 @@ def _jog_and_zero(ctx: GuiContext) -> None:
             "Fix paper, jog to the chosen drawing anchor point, lower Z and set pen contact, then confirm."
         )
         ctx.ready_labels["message"] = ui.label("-").classes("oracle-helper path-label")
+        # On every tab: where the current drawing lands on the canvas, before PRINT refuses it.
+        ctx.canvas_map = ui.html("")
+        ctx.refresh_canvas_map()

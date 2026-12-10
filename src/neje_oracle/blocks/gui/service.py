@@ -43,10 +43,11 @@ def build_page(*, oracle: bool = True) -> None:
             ) as workspace_tabs:
                 # Three phases of the job, not seven module names. Connecting, homing and
                 # zeroing are on none of them -- they are in the machine rail.
+                # Left to right in the order of the job: set the machine up, then make a drawing.
+                setup_tab = ui.tab("setup", label="SETUP")
+                create_tab = ui.tab("create", label="CREATE")
                 print_tab = ui.tab("print", label="PRINT")
                 print_tab.set_visibility(oracle)  # the Oracle sheet queue
-                create_tab = ui.tab("create", label="CREATE")
-                setup_tab = ui.tab("setup", label="SETUP")
             workspace_tabs.value = ctx.active_workspace["value"]
             ctx.workspace_tabs = workspace_tabs
             ctx.live_labels["fluidnc"] = ui.label("—").classes("state-chip")
@@ -103,6 +104,7 @@ def build_page(*, oracle: bool = True) -> None:
                     screens.build_setup(ctx)
 
     client_timer(2.0, ctx.refresh_status)
+    client_timer(1.5, ctx.poll_position)
     ctx.persist_and_refresh()
 
 

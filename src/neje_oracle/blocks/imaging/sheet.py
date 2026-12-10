@@ -275,6 +275,46 @@ def cell_art(data: bytes, mode: str, side_mm: float, params: dict[str, Any], *, 
     return [[(x + dx, y + dy) for x, y in polyline] for polyline in art]
 
 
+def solve_cell(
+    data: bytes,
+    mode: str,
+    side_mm: float,
+    params: dict[str, Any],
+    *,
+    aspect: float,
+    match_ink: bool,
+    target_ink_per_mm2: float,
+    detail_bounds: tuple[float, float],
+    raster_pitch: bool,
+    min_cell_mm: float,
+) -> Polylines | str:
+    """cell_art, solved for ink when `match_ink`; a refusal comes back as its message.
+
+    Module-level and plain-data in, plain-data out, so the GUI runs it in worker processes:
+    on its event loop a 1x1 at max quality froze the page into "Connection lost".
+    With `raster_pitch` the solve's detail divides params["cell_mm"] (halftone/dither space
+    their marks on the tone raster); other modes keep their params at every detail.
+    """
+    from .exposure import expose  # exposure imports modes, not sheet; local keeps workers light
+
+    def at(detail: float) -> dict[str, Any]:
+        if not raster_pitch:
+            return params
+        return {**params, "cell_mm": max(min_cell_mm, float(params["cell_mm"]) / detail)}
+
+    try:
+        if not match_ink:
+            return cell_art(data, mode, side_mm, at(1.0), aspect=aspect)
+        return expose(
+            lambda detail: cell_art(data, mode, side_mm, at(detail), aspect=aspect),
+            area_mm2=side_mm * side_mm,
+            target_ink_per_mm2=target_ink_per_mm2,
+            detail_bounds=detail_bounds,
+        ).polylines
+    except ValueError as exc:
+        return str(exc)
+
+
 def grid_to_polylines(
     data: bytes,
     modes: Sequence[str | None],

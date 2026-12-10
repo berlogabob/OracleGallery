@@ -14,8 +14,10 @@ from ..ui import (
     danger_action_button,
     helper_text,
     mini_metric,
+    number_control,
     primary_action_button,
     safe_action_button,
+    toolbar,
 )
 
 
@@ -64,5 +66,31 @@ def build(ctx: GuiContext) -> None:
                 danger_action_button("RESTART BOARD", ctx.restart_board)
                 danger_action_button("RESET / ABORT", ctx.soft_reset)
 
+        with card("Controller settings", compact=True):
+            helper_text(
+                "Saved in the board's own config file. Acceleration drives every move; max travel is the "
+                "canvas (0,0 = homing corner, top-left). Read them, change, WRITE TO BOARD."
+            )
+            with toolbar():
+                for name, label in (
+                    ("x_accel", "X accel mm/s^2"),
+                    ("y_accel", "Y accel mm/s^2"),
+                    ("x_travel", "X max travel mm"),
+                    ("y_travel", "Y max travel mm"),
+                ):
+                    number_control(
+                        ctx.controller_fields,
+                        name,
+                        label=label,
+                        value=None,
+                        default=0,
+                        min_value=1,
+                        on_change=lambda: None,
+                    )
+            with toolbar():
+                safe_action_button("READ FROM BOARD", ctx.load_controller_settings)
+                danger_action_button("WRITE TO BOARD", ctx.write_controller_settings)
+
         # Defer the initial async probe until the page event loop is running.
         client_timer(0.1, lambda: ctx.check_fluidnc(scan=False), once=True)
+        client_timer(3.0, ctx.load_controller_settings, once=True)

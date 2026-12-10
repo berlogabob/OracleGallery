@@ -13,27 +13,28 @@ that track overflowed at 4x4.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
+from concurrent.futures import Future
 from typing import Any
 
-from nicegui import ui
+from nicegui import background_tasks, ui
 
 from ....blocks.imaging.modes import MODES, Polylines, polylines_to_svg
 from ....blocks.imaging.sheet import (
     GRID_LABEL_MM,
     GRID_SIZES,
-    cell_art,
     grid_cells,
     grid_to_polylines,
     image_aspect,
     photo_filter,
+    solve_cell,
 )
-from ...imaging.exposure import DEFAULT_TARGET_INK_PER_MM2, expose
+from ...imaging.exposure import DEFAULT_TARGET_INK_PER_MM2
 from .. import ui as oracle
 from ..context import GuiContext
-from ..support import read_upload_event_payload, sheet_minutes
+from ..support import cpu_pool, read_upload_event_payload, sheet_minutes
 from ..ui import card, helper_text, number_control, safe_action_button, select, switch, toolbar
-from .generative import sketch_canvas_mm
 from .image import _PEN_AWARE_MODES, QUALITY_PRESETS, STATE, _mode_params, quality_cell_mm, quality_max_segments
 
 TABLE = 9  # grid_cell_modes is a flat TABLE x TABLE table, row * TABLE + col
@@ -81,7 +82,7 @@ _DETAIL_BOUNDS = (1.0, 12.0)
 _MIN_TARGET_INK_PER_MM2 = 0.3
 
 
-def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Section:
+def build_section(ctx: GuiContext, *, preview_slot: Any = None, eager: bool = False) -> oracle.Section:
     settings = ctx.settings
     root = ui.column().classes("w-full gap-2")
     failures_box: dict[str, Any] = {}
@@ -92,6 +93,10 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Sectio
     # Lowered by the time budget below, and part of the cache key so a changed target
     # re-renders rather than serving the previous exposure.
     aim: dict[str, float] = {"target": DEFAULT_TARGET_INK_PER_MM2}
+    # Tiles are computed in worker processes once the pane is opened; at page build they froze
+    # every page load for a minute or more (2026-12-09). `eager` (tests) computes inline.
+    opened = {"yes": eager}
+    inflight: set[tuple[Any, ...]] = set()
 
     def picture() -> tuple[bytes, float]:
         key = (hash(STATE["bytes"]), bool(settings.grid_photo_filter))
@@ -127,16 +132,8 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Sectio
             **_mode_params(mode, detail, quality),
         }
 
-    def art(mode: str, side_mm: float) -> Polylines:
-        """cell_art through the cache. A refusal is cached too, and re-raised as ValueError.
-
-        With Match ink on, the detail fader is SOLVED per cell rather than left at 1.0: every
-        mode's quality_params is tuned against a ~150 mm sheet, and a grid cell is a few
-        centimetres, so the shipped spacings put geometry bigger than the subject's features
-        into the picture. See imaging/exposure.py for the measurements.
-        """
-        data, aspect = picture()
-        key = (
+    def cell_key(mode: str, side_mm: float) -> tuple[Any, ...]:
+        return (
             mode,
             round(side_mm, 3),
             str(settings.grid_quality),
@@ -144,32 +141,87 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Sectio
             bool(settings.grid_match_ink),
             round(aim["target"], 3),
         )
+
+    def solve_args(mode: str, side_mm: float) -> tuple[tuple[Any, ...], dict[str, Any]]:
+        """solve_cell's arguments, all plain data, so they cross into a worker process.
+
+        With Match ink on, the detail fader is SOLVED per cell rather than left at 1.0: every
+        mode's quality_params is tuned against a ~150 mm sheet, and a grid cell is a few
+        centimetres, so the shipped spacings put geometry bigger than the subject's features
+        into the picture. See imaging/exposure.py for the measurements.
+        """
+        data, aspect = picture()
+        return (data, mode, side_mm, params_for(mode, 1.0)), {
+            "aspect": aspect,
+            "match_ink": bool(settings.grid_match_ink),
+            "target_ink_per_mm2": aim["target"],
+            "detail_bounds": _DETAIL_BOUNDS,
+            "raster_pitch": mode in _RASTER_PITCH_MODES,
+            "min_cell_mm": _MIN_TONE_CELL_MM,
+        }
+
+    def submit(mode: str, side_mm: float) -> Future[Polylines | str]:
+        args, kwargs = solve_args(mode, side_mm)
+        return cpu_pool().submit(solve_cell, *args, **kwargs)
+
+    def art(mode: str, side_mm: float) -> Polylines:
+        """The cell through the cache. A refusal is cached too, and re-raised as ValueError.
+
+        Called from render_card's thread: waiting on the worker releases the GIL.
+        """
+        key = cell_key(mode, side_mm)
         if key not in cache:
-            try:
-                if settings.grid_match_ink:
-                    result = expose(
-                        lambda detail: cell_art(data, mode, side_mm, params_for(mode, detail), aspect=aspect),
-                        area_mm2=side_mm * side_mm,
-                        target_ink_per_mm2=aim["target"],
-                        detail_bounds=_DETAIL_BOUNDS,
-                    )
-                    cache[key] = result.polylines
-                else:
-                    cache[key] = cell_art(data, mode, side_mm, params_for(mode, 1.0), aspect=aspect)
-            except ValueError as exc:
-                cache[key] = str(exc)
+            if eager:
+                args, kwargs = solve_args(mode, side_mm)
+                cache[key] = solve_cell(*args, **kwargs)
+            else:
+                cache[key] = submit(mode, side_mm).result()
         hit = cache[key]
         if isinstance(hit, str):
             raise ValueError(hit)
         return hit
 
+    async def fill_tiles() -> None:
+        """Compute the tiles the editor is missing, all at once in the pool, then redraw it once."""
+        if not (STATE["bytes"] and opened["yes"]):
+            return
+        side = cells_now()[0][2]
+        todo = {
+            cell_key(mode, side): mode
+            for mode in dict.fromkeys(active_modes(settings))
+            if mode and cell_key(mode, side) not in cache and cell_key(mode, side) not in inflight
+        }
+        if not todo:
+            return
+        inflight.update(todo)
+        try:
+            results = await asyncio.gather(
+                *(asyncio.wrap_future(submit(mode, side)) for mode in todo.values()), return_exceptions=True
+            )
+        finally:
+            inflight.difference_update(todo)
+        for key, result in zip(todo, results, strict=True):
+            cache[key] = f"render failed: {result}" if isinstance(result, BaseException) else result
+        editor.refresh()
+
+    def sheet_mm() -> tuple[float, float]:
+        side = max(10.0, float(settings.grid_width_mm))
+        return side, side
+
     def cells_now() -> list[tuple[float, float, float]]:
-        width_mm, height_mm = sketch_canvas_mm(settings)
+        width_mm, height_mm = sheet_mm()
         label_mm = GRID_LABEL_MM if settings.grid_labels else 0.0
         return grid_cells(int(settings.grid_size), width_mm=width_mm, height_mm=height_mm, label_mm=label_mm)
 
     def update() -> None:
         editor.refresh()
+        if not eager:
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:  # no loop (scripts): tiles stay as placeholders
+                pass
+            else:
+                background_tasks.create(fill_tiles(), name="grid.fill_tiles")
         handle.refresh()
 
     def picker(row: int, col: int) -> Callable[[str], None]:
@@ -188,16 +240,23 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Sectio
             for row in range(n):
                 for col in range(n):
                     mode = table[row * TABLE + col]
-                    svg, failed = "", ""
-                    if mode and STATE["bytes"]:
-                        try:
+                    svg, failed, label = "", "", mode or "empty"
+                    if mode and STATE["bytes"] and opened["yes"]:
+                        key = cell_key(mode, side)
+                        if eager and key not in cache:
+                            args, kwargs = solve_args(mode, side)
+                            cache[key] = solve_cell(*args, **kwargs)
+                        hit = cache.get(key)
+                        if hit is None:
+                            label = f"{mode}: rendering..."
+                        elif isinstance(hit, str):
+                            failed, label = hit, f"{mode}: failed"
+                        else:
                             svg = polylines_to_svg(
-                                art(mode, side), width_mm=side, height_mm=side, pen_width_mm=settings.pen_width_mm
+                                hit, width_mm=side, height_mm=side, pen_width_mm=settings.pen_width_mm
                             )
-                        except ValueError as exc:
-                            failed = str(exc)
                     oracle.picture_tile(
-                        f"{mode}: failed" if failed else (mode or "empty"),
+                        label,
                         svg,
                         MODE_OPTIONS,
                         picker(row, col),
@@ -267,6 +326,18 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Sectio
         )
         number_control(
             ctx.fields,
+            "grid_width_mm",
+            label="Width mm",
+            value=float(settings.grid_width_mm),
+            default=240.0,
+            min_value=10,
+            step=10,
+            width_class="w-36",
+            tooltip="The grid is a square this wide. Its footprint on the canvas shows under the jog pad.",
+            on_change=lambda: set_setting("grid_width_mm", float(ctx.fields["grid_width_mm"].value or 240.0)),
+        )
+        number_control(
+            ctx.fields,
             "grid_time_budget_min",
             label="Time budget min",
             value=float(settings.grid_time_budget_min),
@@ -307,12 +378,9 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Sectio
         if not any(modes):
             raise ValueError("Click a cell to choose its mode, or press ALL MODES.")
         data, _aspect = picture()
-        width_mm, height_mm = sketch_canvas_mm(settings)
+        width_mm, height_mm = sheet_mm()
         n = int(settings.grid_size)
 
-        # ponytail: renders on the event loop like every render_card source. The cell cache
-        # makes a re-render cheap; the first 9x9 at "max" can still freeze the tab. Move
-        # render_card onto run.cpu_bound if that bites.
         def build() -> tuple[Polylines, list[str]]:
             return grid_to_polylines(
                 data,
@@ -356,6 +424,7 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None) -> oracle.Sectio
 
     def on_show() -> None:
         # IMAGE may have loaded a different picture while this pane was hidden.
+        opened["yes"] = True
         show_selected()
         update()
 

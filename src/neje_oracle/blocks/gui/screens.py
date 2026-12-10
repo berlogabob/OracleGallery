@@ -41,7 +41,7 @@ from .ui import (
     safe_action_button,
     section_title,
 )
-from .workspaces import calibration, connection, generative, grid, image, tests, texture, work
+from .workspaces import calibration, connection, generative, grid, history, image, tests, texture, work
 
 
 def _legend_dialog() -> ui.dialog:
@@ -271,11 +271,18 @@ def build_setup(ctx: GuiContext) -> None:
     """
     with ui.column().classes("workspace-scroll gap-2"):
         switch = ui.toggle(
-            {"machine": "MACHINE", "pen": "PEN", "sheet": "SHEET", "verify": "VERIFY", "advanced": "ADVANCED"},
+            {
+                "machine": "MACHINE",
+                "pen": "PEN",
+                "sheet": "SHEET",
+                "verify": "VERIFY",
+                "history": "HISTORY",
+                "advanced": "ADVANCED",
+            },
             value="machine",
         ).props("dense no-caps unelevated toggle-color=primary")
 
-        boxes: dict[str, ui.column] = {}
+        boxes: dict[str, ui.element] = {}
         boxes["machine"] = ui.column().classes("w-full gap-2")
         with boxes["machine"]:
             connection.build(ctx)
@@ -287,6 +294,8 @@ def build_setup(ctx: GuiContext) -> None:
         boxes["verify"] = ui.column().classes("w-full gap-2")
         with boxes["verify"]:
             tests.build(ctx)
+
+        boxes["history"] = history.build(ctx)
 
         boxes["advanced"] = ui.column().classes("w-full gap-2")
         with boxes["advanced"]:

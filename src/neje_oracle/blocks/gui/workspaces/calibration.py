@@ -150,7 +150,8 @@ def build_sections(ctx: GuiContext) -> dict[str, Section]:
         sections["pen"] = ui.column().classes("w-full gap-2")
         with sections["pen"], card("Motion speed", compact=True):
             helper_text(
-                "XY speed writes G-code feed rates in mm/min. Acceleration uses the controller's saved FluidNC settings."
+                "XY speed writes G-code feed rates in mm/min. Acceleration is the board's own setting: "
+                "change it in SETUP › MACHINE › Controller settings."
             )
             with ui.grid(columns=2).classes("w-full gap-2"):
                 number_control(
@@ -175,6 +176,8 @@ def build_sections(ctx: GuiContext) -> dict[str, Section]:
                     tooltip="Drawing movement speed. Saved directly to G-code F.",
                     on_change=persist_and_refresh,
                 )
+                # Hidden, not removed: it still carries the estimate's acceleration, but it now
+                # follows the board (written by SETUP › MACHINE), so editing it here would lie.
                 number_control(
                     fields,
                     "xy_acceleration_mm_s2",
@@ -189,7 +192,7 @@ def build_sections(ctx: GuiContext) -> dict[str, Section]:
                         "change the board."
                     ),
                     on_change=persist_and_refresh,
-                )
+                ).set_visibility(False)
                 # z_up_mm / z_down_mm / z_fix_mm used to live here as editable fields. They
                 # are DERIVED now (sync_z_from_pulses, from the five microsecond positions
                 # below), so a widget here would edit a number the next save overwrites --
@@ -240,6 +243,31 @@ def build_sections(ctx: GuiContext) -> dict[str, Section]:
 
         # -- SHEET: layout geometry + organic ----------------------------------------
         sections["sheet"] = ui.column().classes("w-full gap-2")
+        with sections["sheet"], card("Canvas", compact=True):
+            helper_text(
+                "The canvas is the machine's travel: 0,0 is the homing corner (top-left), X+ runs right, "
+                "Y+ runs toward you. A drawing prints when, placed by its anchor (the 9 arrows in the rail) "
+                "at work zero, it stays on the canvas. The map under the jog pad shows it: cross is work zero, "
+                "dot is the pen, dashed box is the current drawing (red when it leaves the canvas)."
+            )
+            # Hidden, not removed: where the paper sits, for the planned camera sheet detection.
+            # It gates nothing -- the operator places drawings by anchor, not by paper.
+            with toolbar() as sheet_position:
+                for key, label in (("sheet_x_mm", "Sheet X mm"), ("sheet_y_mm", "Sheet Y mm")):
+                    number_control(
+                        fields,
+                        key,
+                        label=label,
+                        value=getattr(settings, key),
+                        default=0.0,
+                        min_value=0,
+                        tooltip=f"Paper top-left {label[6]} on the canvas.",
+                        on_change=persist_and_refresh,
+                    )
+                safe_action_button("SHEET CORNER HERE", ctx.sheet_corner_here).tooltip(
+                    "Record the pen's current machine X/Y as the paper's top-left corner."
+                )
+            sheet_position.set_visibility(False)
         with sections["sheet"], card(compact=True):
             with ui.row().classes("w-full items-center justify-between"):
                 ui.label("Layout").classes("text-sm font-bold")
