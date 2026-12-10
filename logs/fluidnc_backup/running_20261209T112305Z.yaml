@@ -1,0 +1,166 @@
+board: MKS TinyBee V1.0 XXYYZ
+name: None
+meta:
+stepping:
+engine: I2S
+idle_ms: 255
+pulse_us: 4
+dir_delay_us: 1
+disable_delay_us: 2
+segments: 12
+i2so:
+bck_pin: gpio.25
+data_pin: gpio.27
+ws_pin: gpio.26
+min_pulse_us: 2
+oe_pin: NO_PIN
+spi:
+miso_pin: gpio.19
+mosi_pin: gpio.23
+sck_pin: gpio.18
+sdcard:
+cs_pin: gpio.5
+card_detect_pin: 'gpio.34:low'
+frequency_hz: 8000000
+kinematics:
+Cartesian:
+axes:
+shared_stepper_disable_pin: NO_PIN
+shared_stepper_reset_pin: NO_PIN
+homing_runs: 2
+X:
+steps_per_mm: 40.000000
+max_rate_mm_per_min: 8000.000000
+acceleration_mm_per_sec2: 135.000000
+max_travel_mm: 255.000000
+soft_limits: true
+idle_disable: true
+homing:
+cycle: 3
+allow_single_axis: true
+positive_direction: false
+mpos_mm: 0.000000
+feed_mm_per_min: 300.000000
+seek_mm_per_min: 1500.000000
+settle_ms: 500
+seek_scaler: 1.100000
+feed_scaler: 1.100000
+motor0:
+limit_neg_pin: 'gpio.33:pu:low'
+limit_pos_pin: NO_PIN
+limit_all_pin: NO_PIN
+hard_limits: true
+pulloff_mm: 4.000000
+stepstick:
+step_pin: I2SO.1
+direction_pin: I2SO.2
+disable_pin: I2SO.0
+ms1_pin: NO_PIN
+ms2_pin: NO_PIN
+ms3_pin: NO_PIN
+reset_pin: NO_PIN
+Y:
+steps_per_mm: 40.000000
+max_rate_mm_per_min: 8000.000000
+acceleration_mm_per_sec2: 135.000000
+max_travel_mm: 440.000000
+soft_limits: true
+idle_disable: true
+homing:
+cycle: 3
+allow_single_axis: true
+positive_direction: false
+mpos_mm: 0.000000
+feed_mm_per_min: 300.000000
+seek_mm_per_min: 2000.000000
+settle_ms: 500
+seek_scaler: 1.100000
+feed_scaler: 1.100000
+motor0:
+limit_neg_pin: 'gpio.32:pu:low'
+limit_pos_pin: NO_PIN
+limit_all_pin: NO_PIN
+hard_limits: true
+pulloff_mm: 4.000000
+stepstick:
+step_pin: I2SO.4
+direction_pin: I2SO.5
+disable_pin: I2SO.3
+ms1_pin: NO_PIN
+ms2_pin: NO_PIN
+ms3_pin: NO_PIN
+reset_pin: NO_PIN
+Z:
+steps_per_mm: 100.000000
+max_rate_mm_per_min: 10000.000000
+acceleration_mm_per_sec2: 1000.000000
+max_travel_mm: 25.000000
+soft_limits: true
+idle_disable: true
+homing:
+cycle: 1
+allow_single_axis: true
+positive_direction: true
+mpos_mm: 0.000000
+feed_mm_per_min: 300.000000
+seek_mm_per_min: 500.000000
+settle_ms: 500
+seek_scaler: 1.100000
+feed_scaler: 1.100000
+motor0:
+limit_neg_pin: NO_PIN
+limit_pos_pin: 'gpio.22:pu:low'
+limit_all_pin: NO_PIN
+hard_limits: false
+pulloff_mm: 1.000000
+rc_servo:
+output_pin: gpio.2
+pwm_hz: 50
+min_pulse_us: 2400
+max_pulse_us: 2100
+timer_ms: 20
+control:
+safety_door_pin: NO_PIN
+reset_pin: NO_PIN
+feed_hold_pin: NO_PIN
+cycle_start_pin: NO_PIN
+macro0_pin: NO_PIN
+macro1_pin: NO_PIN
+macro2_pin: NO_PIN
+macro3_pin: NO_PIN
+fault_pin: NO_PIN
+estop_pin: NO_PIN
+homing_button_pin: NO_PIN
+single_block_pin: NO_PIN
+coolant:
+flood_pin: I2SO.16
+mist_pin: I2SO.17
+delay_ms: 0
+probe:
+pin: NO_PIN
+toolsetter_pin: NO_PIN
+check_mode_start: false
+hard_stop: false
+probe_hard_limit: false
+macros:
+startup_line0:
+startup_line1:
+Macro0:
+Macro1:
+Macro2:
+Macro3:
+after_homing:
+after_reset:
+after_unlock:
+start:
+must_home: true
+deactivate_parking: false
+check_limits: true
+parking:
+enable: false
+axis: Z
+target_mpos_mm: -5.000000
+rate_mm_per_min: 800.000000
+pullout_distance_mm: 5.000000
+pullout_rate_mm_per_min: 250.000000
+ok
