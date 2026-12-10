@@ -301,7 +301,7 @@ def test_absolute_svg_gcode_rejects_coordinates_outside_configured_sheet(tmp_pat
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="exceeds the configured sheet width"):
+    with pytest.raises(ValueError, match=r"exceeds the [\d.]+mm width limit"):
         generate_absolute_svg_gcode(
             svg_path,
             sample_step_mm=2000,

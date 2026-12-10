@@ -15,7 +15,7 @@ from nejedraw_common.origin_markers import (
     marker_center_for_position,
     marker_position_for_origin,
 )
-from nejedraw_common.pathops import join_with_budget
+from nejedraw_common.pathops import join_with_budget, order_strokes
 from plotter_core.gcode.svg_metadata import read_normalized_svg_metadata
 
 DEFAULT_IMPORTED_SVG_SIMPLIFY_MM = 0.05
@@ -164,19 +164,18 @@ def generate_absolute_svg_gcode(
         polylines = _offset_polylines(polylines, origin_x_mm, origin_y_mm)
     if keep_non_negative:
         polylines, safety_shift_x, safety_shift_y = _shift_polylines_non_negative(polylines)
+    # Nearest stroke next, from work zero where the pen starts: generation order criss-crossed
+    # the sheet pen-up. The estimate replays this same G-code, so it shows the saving.
+    polylines = order_strokes(polylines)
     if max_x_mm is not None or max_y_mm is not None:
         points = [point for polyline in polylines for point in polyline]
         if points:
             actual_x = max(x for x, _ in points)
             actual_y = max(y for _, y in points)
             if max_x_mm is not None and actual_x > max_x_mm:
-                raise ValueError(
-                    f"SVG extends to {actual_x:.1f}mm which exceeds the configured sheet width of {max_x_mm:.1f}mm"
-                )
+                raise ValueError(f"SVG extends to {actual_x:.1f}mm which exceeds the {max_x_mm:.1f}mm width limit")
             if max_y_mm is not None and actual_y > max_y_mm:
-                raise ValueError(
-                    f"SVG extends to {actual_y:.1f}mm which exceeds the configured sheet height of {max_y_mm:.1f}mm"
-                )
+                raise ValueError(f"SVG extends to {actual_y:.1f}mm which exceeds the {max_y_mm:.1f}mm height limit")
     lines = [
         f"; Neje Oracle {title}",
         "; absolute SVG coordinates: origin is upper-left, +X right, +Y down",

@@ -117,6 +117,70 @@ def join_with_budget(
     return [_simplify(path, simplify_mm) for path in paths.values()]
 
 
+def order_strokes(
+    polylines: Polylines, start: tuple[float, float] = (0.0, 0.0), merge_mm: float = 0.1
+) -> Polylines:
+    """Reorder (and flip) strokes nearest-first from `start`, joining ones whose ends touch.
+
+    Pen-up travel is pure waste: modes emit strokes in generation order, which can criss-cross
+    the sheet. This is the greedy nearest-neighbour pass vpype calls linesort, plus linemerge
+    for strokes that meet within `merge_mm`. Every point is kept; only order and direction change.
+    """
+    strokes = [list(stroke) for stroke in polylines if stroke]
+    if len(strokes) < 2:
+        return strokes
+    endpoints = [point for stroke in strokes for point in (stroke[0], stroke[-1])]
+    span = max(
+        max(x for x, _ in endpoints) - min(x for x, _ in endpoints),
+        max(y for _, y in endpoints) - min(y for _, y in endpoints),
+    )
+    cell_size = span / math.sqrt(len(endpoints)) or 1.0
+
+    def cell_of(point: tuple[float, float]) -> tuple[int, int]:
+        return math.floor(point[0] / cell_size), math.floor(point[1] / cell_size)
+
+    cells: dict[tuple[int, int], set[int]] = {}
+    for endpoint, point in enumerate(endpoints):
+        cells.setdefault(cell_of(point), set()).add(endpoint)
+    xs = [x for x, _ in cells]
+    ys = [y for _, y in cells]
+    max_radius = max(max(xs) - min(xs), max(ys) - min(ys)) + 2
+
+    def take_nearest(point: tuple[float, float]) -> int:
+        center = cell_of(point)
+        best: tuple[float, int] | None = None
+        for radius in range(max_radius + 1):
+            if best is not None and (radius - 1) * cell_size > math.sqrt(best[0]):
+                break  # nothing in a farther ring can beat it
+            for cell in _ring_cells(center[0], center[1], radius):
+                for endpoint in cells.get(cell, ()):
+                    ex, ey = endpoints[endpoint]
+                    distance = (ex - point[0]) ** 2 + (ey - point[1]) ** 2
+                    if best is None or distance < best[0]:
+                        best = (distance, endpoint)
+        assert best is not None
+        return best[1]
+
+    ordered: Polylines = []
+    # Clamped onto the drawing's bounds: a start far outside it would scan every empty ring between.
+    here = (
+        min(max(start[0], min(x for x, _ in endpoints)), max(x for x, _ in endpoints)),
+        min(max(start[1], min(y for _, y in endpoints)), max(y for _, y in endpoints)),
+    )
+    for _ in range(len(strokes)):
+        endpoint = take_nearest(here)
+        index = endpoint // 2
+        for own in (2 * index, 2 * index + 1):
+            cells[cell_of(endpoints[own])].discard(own)
+        stroke = strokes[index] if endpoint % 2 == 0 else strokes[index][::-1]
+        if ordered and math.dist(ordered[-1][-1], stroke[0]) <= merge_mm:
+            ordered[-1].extend(stroke[1:])
+        else:
+            ordered.append(stroke)
+        here = stroke[-1]
+    return ordered
+
+
 def _ring_cells(center_x: int, center_y: int, radius: int):
     if radius == 0:
         yield center_x, center_y
