@@ -60,9 +60,11 @@ Ordered by what they cost: a ruined print first, then annoyance. Each has a fix 
 | D6 | Dead or duplicate code: `capture_z` (no callers), `$#` parsing twice in `machine.py`, `_sendable_line` duplicating `transport._should_send_line`. | Mark and hide per the disposition rule, then delete. | Fixes land in one copy only. |
 | D7 | Untested: "ok lost twice", late ok, Hold during stream, pen-up after failure, `client_timer` reconnect, two tabs. | One test each, using the existing `_ScriptedBoard`. | These are the riskiest branches, and none of them are tested. |
 
-**Status (end of 2026-12-09):**
-- **Fixed, with tests:** A1–A10, B4, B5, C1, C2, C3, D1, D3, D4 and D5 (mypy is now clean).
-- **D5:** the supervisor log and `operator_events.jsonl` now rotate at 5 MB into a `.1` file. Untracking the jsonl from git is left for you: run `git rm --cached logs/operator_events.jsonl` and add it to `.gitignore`.
+**Status (2026-12-10, committed on `trace-frame-and-zero-origin`, 924 tests):**
+- **Fixed, with tests:** A1–A10, B3, B4, B5, C1–C3 and D1–D7, plus Tier 1 #1–#3, Tier 2 #7, and the first half of Tier 2 #6. B2 is closed without code (see below).
+- **Open:** B1 (USB, needs the cable), the Tier 3 #9 GUI (waiting on the flow below), and the second half of Tier 2 #6 (automatic unattended resume, which needs your decision).
+- **Needs you at the machine:** measure the rails against 255 × 440 mm, and watch the header X/Y/Z during the next real print.
+- **D5:** the supervisor log and `operator_events.jsonl` now rotate at 5 MB into a `.1` file. The jsonl is untracked and in `.gitignore` (`6b6c722`).
 - **Tier 2 #6 (resume after a disconnect), first half:** a failed print that saved a resume point now opens a "PRINT FAILED, RESUME FROM LINE N" dialog. That replaces CHANGE PEN, park and DONE. Resume still runs the full preflight. Fully automatic resume when unattended is not built: it moves the machine with nobody watching, so it needs your decision.
 - **B3 and Tier 2 #8 (acceleration part):** WRITE TO BOARD already saves acceleration into the board's config file. The missing piece was noticing a mismatch. On connect, the GUI now takes on the acceleration the board actually runs, uses it for estimates, and says so. A full `$CD` comparison against the backup is not built.
 - **Tier 1 #3 (presets), with a bug found and fixed:** pen profiles already held pen width, feeds and dwell. Their Z was stored as millimetres, which every save re-derives from the servo pulses, so switching pens silently kept the old depth. Every saved profile carried `z_down_mm: -25`, the servo's end stop; had it ever worked, a pen switch would have driven the pen into that stop. Profiles now store the drawing depth and pen-load pulses (`z_bottom_soft_us`, `z_load_us`). A depth past the bottom stop is refused. Old millimetre values are dropped on load, and your tuned depth is untouched until you save a profile again. Paper size and anchor in presets are not built.
@@ -78,10 +80,9 @@ Ordered by what they cost: a ruined print first, then annoyance. Each has a fix 
 - **D7:** ok lost twice, late ok, Hold, Alarm, pen-up after a failure and two tabs are now tested. `client_timer` across a reconnect is checked live only.
 - **Verified 2026-12-10:** full suite 921 passed. neje-draw was restarted with all fixes live, and HISTORY and PEN render on the real GUI with no errors in the log.
 - **D2 is done:** the config backup from 2026-12-09 shows the board running X 255 mm and Y 440 mm with soft limits on. Writing a travel more than 10% over the last value the board reported is now refused, so 3000 typed for 300 never becomes the canvas; a real enlargement goes in steps. To confirm: measure the rails once against 255 × 440.
-- **Open:** B1 (USB, needs the cable), Tier 3 #9 GUI (the maths is done, see below).
 - **Tier 3 #9, maths:** `nejedraw_common/registration.py` holds `register_two_points`, a similarity transform as one complex multiply plus an offset. It reports scale and rotation so a mis-jogged mark is visible, and refuses marks less than 10 mm apart. 3 tests. **Proposed flow, to agree before building the GUI:** SETUP › SHEET › "Register to marks". Jog to the first mark and press SET A, jog to the second and press SET B. The drawing's A and B default to its left-bottom and right-bottom corners. The panel shows the rotation in degrees and the scale in %, and refuses if the scale is off by more than 2%. The print path then applies the transform after `anchor_offset`, and the transform clears when the sheet changes.
 
-**Suggested order:** A1, A2, A3 (each 1–3 lines), then A5, A8, A4, A6, A7, then B2–B5, C1, C2. B1 (USB) is the largest structural fix and the one that removes the cause, not just the symptom.
+**Next:** B1 (USB) is the largest structural fix left, and the one that removes the cause of the lost oks and panics instead of surviving them.
 
 ---
 
