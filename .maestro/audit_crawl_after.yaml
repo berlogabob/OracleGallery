@@ -1,5 +1,7 @@
 url: http://127.0.0.1:8787
+tags: [superseded]
 ---
+# Superseded 2026-12-10 by audit_crawl.yaml: this targets the live port and a title the app no longer shows.
 # Three screens now, not seven module-named tabs. Connecting, homing and zeroing are on none
 # of them -- they live in the machine rail, visible from all three.
 - openLink: http://127.0.0.1:8787

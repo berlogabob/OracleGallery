@@ -16,6 +16,8 @@ from neje_oracle.blocks.gui.settings_io import (
 )
 from neje_oracle.blocks.gui.support import (
     _field_or_default,
+    draw_chip_text,
+    plain_modal_state,
     read_plotter_status,
     read_upload_content_bytes,
     read_upload_event_payload,
@@ -1172,3 +1174,29 @@ def test_a_feed_of_zero_or_nan_is_put_back_to_its_default(tmp_path: Path) -> Non
         defaults.travel_rate,
         defaults.z_feed_mm_min,
     )
+
+
+@pytest.mark.parametrize(
+    ("run_status", "board", "paused", "chip"),
+    [
+        ("operator paused", "Idle", None, "idle"),  # a finished print: the queue's word, not the machine's
+        ("operator paused", "Run", None, "idle"),  # the last probe of the stream is stale once it ends
+        ("operator paused", "Idle", {"sent": 540, "done": 560}, "paused at line 560"),
+        ("operator paused", "", {"sent": 90}, "paused at line 90"),
+        ("printing", "Run", None, "printing"),
+        ("printing", "Hold:0", None, "hold"),  # after an emergency stop the stream still says printing
+        ("idle", "Alarm", None, "alarm"),
+        ("error", "Idle", None, "error"),
+        ("idle", "", None, "idle"),
+    ],
+)
+def test_draw_chip_names_the_machine_not_the_queue(run_status: str, board: str, paused: dict | None, chip: str) -> None:
+    """Audit 2026-12-10 F-001: neje-draw read OPERATOR PAUSED after every finished print."""
+    assert draw_chip_text(run_status, board, paused) == chip
+
+
+def test_machine_mode_tile_is_plain_words() -> None:
+    """Audit 2026-12-10 F-011: the tile showed '[GC:G0 G54 G17 G21 G90 G94 M5 M...' cut off."""
+    assert plain_modal_state("[GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0 S0]\nok") == "mm, absolute moves"
+    assert plain_modal_state("[GC:G0 G20 G91]") == "inch, relative moves"
+    assert plain_modal_state("") == "-"

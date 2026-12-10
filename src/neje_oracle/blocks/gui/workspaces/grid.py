@@ -429,5 +429,10 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None, eager: bool = Fa
         update()
 
     return oracle.Section(
-        root=root, refresh=handle.refresh, print=handle.print, print_label="PRINT GRID", on_show=on_show
+        root=root,
+        refresh=handle.refresh,
+        print=handle.print,
+        print_label="PRINT GRID",
+        on_show=on_show,
+        ready=handle.ready,
     )

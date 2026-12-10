@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse
 from nejedraw_common.gui_settings import GUI_DEFAULTS
 from plotter_core.text import shx
 
+from ....blocks.imaging.modes import polylines_to_svg
 from ....blocks.patterns import bank
 from .. import ui as oracle
 from ..context import GuiContext
@@ -275,7 +276,7 @@ def build_sketch_controls(ctx: GuiContext) -> oracle.Section:
                 on_change=stream_toggled,
             )
             stream_interval = (
-                ui.number(
+                oracle.number_field(
                     "Interval s",
                     value=ctx.settings.stream_interval_seconds,
                     min=5,
@@ -319,6 +320,36 @@ def build_sketch_controls(ctx: GuiContext) -> oracle.Section:
         return oracle.Section(print=print_sketch, print_label="PRINT SKETCH")
 
 
+CAP_HEIGHT_MM = (1.0, 200.0)
+
+
+def _cap_height_ok(value: object) -> bool:
+    try:
+        return CAP_HEIGHT_MM[0] <= float(value) <= CAP_HEIGHT_MM[1]  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return False
+
+
+def _font_options(fonts: list[str]) -> dict[str, str]:
+    """Each font as its name without the file prefix, beside a sample drawn in the font itself.
+
+    The menu listed file names (zzBVFNTL, zzCDM_NC, ...): the fonts could only be told apart by
+    trying each (audit 2026-12-10 F-012). The SHX files carry no readable name of their own.
+    """
+    options: dict[str, str] = {}
+    for font in fonts:
+        width_mm, height_mm = shx.text_extents("Abc 123", font=font, cap_height_mm=4.0)
+        sample = polylines_to_svg(
+            shx.text_polylines("Abc 123", font=font, cap_height_mm=4.0),
+            width_mm=width_mm,
+            height_mm=height_mm,
+            pen_width_mm=0.3,
+        )
+        name = font.removeprefix("zz").strip("_").replace("_", " ").upper()
+        options[font] = f'<span class="font-option"><span>{name}</span>{sample}</span>'
+    return options
+
+
 def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = True) -> oracle.Section | None:
     """Single-stroke SHX text: preview, then print through the direct-SVG path."""
     fonts = shx.list_fonts()
@@ -339,22 +370,47 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
     font_select: ui.select
     cap_height: ui.number
     text_input: ui.textarea
+    last_cap = {"mm": 10.0}  # the last valid cap height: what the preview and the print use
 
     def text_controls() -> None:
         nonlocal font_select, cap_height, text_input
         with ui.row().classes("gap-2 w-full items-center"):
-            font_select = ui.select(fonts, value=fonts[0], label="Font").props("dense outlined").classes("w-48")
-            cap_height = ui.number("Cap height mm", value=10.0, min=1, step=1).props("dense outlined").classes("w-32")
-        text_input = ui.textarea("Text", value="NEJE\nORACLE").props("dense outlined autogrow").classes("w-full")
-        for control in (font_select, cap_height, text_input):
+            font_select = (
+                ui.select(_font_options(fonts), value=fonts[0], label="Font")
+                .props("dense outlined options-html")
+                .classes("w-full")
+            )
+            # No min=: nicegui clamps to it on blur, so -5 silently became 1 and the preview shrank to a
+            # speck. Out of range now marks the field and the last valid height stays (audit 2026-12-10 F-009).
+            cap_height = (
+                oracle.number_field(
+                    "Cap height mm",
+                    value=10.0,
+                    step=1,
+                    validation={f"{CAP_HEIGHT_MM[0]:g} to {CAP_HEIGHT_MM[1]:g} mm": _cap_height_ok},
+                )
+                .props("dense outlined")
+                .classes("w-40")
+            )
+        # rows, not autogrow: Quasar measures autogrow while this pane is still hidden, so the field
+        # came up one line high with its label over the text (audit 2026-12-10 F-013).
+        text_input = ui.textarea("Text", value="NEJE\nORACLE").props("dense outlined rows=5").classes("w-full")
+        for control in (font_select, text_input):
             control.on_value_change(lambda _: refresh())
+
+        def cap_changed() -> None:
+            if _cap_height_ok(cap_height.value):
+                last_cap["mm"] = float(cap_height.value)
+                refresh()
+
+        cap_height.on_value_change(lambda _: cap_changed())
 
     def render_text() -> oracle.Render:
         text = str(text_input.value or "")
         if not text.strip():
             raise ValueError("Type some text first.")
         font = str(font_select.value)
-        cap_height_mm = float(cap_height.value or 10.0)
+        cap_height_mm = last_cap["mm"]
         polylines = shx.text_polylines(text, font=font, cap_height_mm=cap_height_mm)
         width_mm, height_mm = shx.text_extents(text, font=font, cap_height_mm=cap_height_mm)
         return oracle.Render(polylines=polylines, width_mm=width_mm, height_mm=height_mm, name=f"text_{font}")
@@ -368,7 +424,8 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
         button_label="PRINT TEXT",
         preview_slot=preview_slot,
         actions=actions,
+        too_big_advice="Lower the cap height or add line breaks.",
     )
     refresh()
     handle = card_handle["handle"]
-    return oracle.Section(refresh=handle.refresh, print=handle.print, print_label="PRINT TEXT")
+    return oracle.Section(refresh=handle.refresh, print=handle.print, print_label="PRINT TEXT", ready=handle.ready)

@@ -350,5 +350,9 @@ def build_controls(ctx: GuiContext, *, actions: bool = True) -> oracle.Section:
     refresh()
     handle = card_handle["handle"]
     return oracle.Section(
-        refresh=handle.refresh, print=handle.print, print_label="PRINT TEXTURE", on_show=hooks["reload"]
+        refresh=handle.refresh,
+        print=handle.print,
+        print_label="PRINT TEXTURE",
+        on_show=hooks["reload"],
+        ready=handle.ready,
     )

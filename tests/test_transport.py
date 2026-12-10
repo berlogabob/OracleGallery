@@ -319,10 +319,21 @@ def test_send_times_out_waiting_for_idle_after_final_ack(tmp_path: Path) -> None
             transport.send(gcode="G1 X1\n", sheet_id="sheet", dry_run=False)
 
 
-def test_send_fails_fast_when_fluidnc_holds_after_final_ack(tmp_path: Path) -> None:
-    with FakeFluidNCServer(status_states=["Idle", "Hold"]) as server:
+def test_send_waits_out_a_hold_after_final_ack(tmp_path: Path) -> None:
+    """EMERGENCY STOP in the last buffered moves is the same feed hold as mid-stream: the print waits
+    for RESUME and then finishes. It used to fail here, with the moves still queued on the board."""
+    held = ["Hold"] * 4  # 4 queries 0.25 s apart: longer than the 0.6 s idle timeout on its own
+    with FakeFluidNCServer(status_states=["Idle", *held, "Run", "Idle"]) as server:
+        transport = FluidNCTransport(_settings(tmp_path, server, idle_timeout_seconds=0.6))
+        gcode_path = transport.send(gcode="G1 X1\n", sheet_id="sheet", dry_run=False)
+
+    assert gcode_path.exists()
+
+
+def test_send_fails_when_a_hold_after_final_ack_ends_in_alarm(tmp_path: Path) -> None:
+    with FakeFluidNCServer(status_states=["Idle", "Hold", "Alarm"]) as server:
         transport = FluidNCTransport(_settings(tmp_path, server, idle_timeout_seconds=1.0))
-        with pytest.raises(RuntimeError, match="entered Hold while waiting for motion to complete"):
+        with pytest.raises(RuntimeError, match="entered Alarm while waiting for motion to complete"):
             transport.send(gcode="G1 X1\n", sheet_id="sheet", dry_run=False)
 
 

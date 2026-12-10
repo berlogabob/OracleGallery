@@ -413,6 +413,26 @@ def test_emergency_stop_disables_print_and_clears_readiness(tmp_path: Path) -> N
     assert supervisor.runtime_store.load_plotter_readiness().plotter_ready is False
 
 
+def test_an_emergency_stop_that_never_left_does_not_say_sent(tmp_path: Path) -> None:
+    """Audit 2026-12-10 F-005: offline, the rail still read 'Emergency stop sent'."""
+
+    class Unreachable(DryTransport):
+        def feed_hold(self):  # type: ignore[no-untyped-def]
+            return FluidNCCommandResult(ok=False, command="!", error="[Errno 61] Connection refused")
+
+    supervisor = SupervisorService(
+        settings=OracleSupervisorSettings(runtime_db_path=tmp_path / "oracle.sqlite3"),
+        plotter_settings=_plotter_settings(tmp_path),
+        remote_factory=lambda: EmptyRemote(),  # type: ignore[arg-type]
+        transport_factory=lambda resolved: Unreachable(resolved),  # type: ignore[arg-type]
+    )
+
+    state = supervisor.emergency_stop_fluidnc()
+
+    assert state.status == ComponentStatus.ERROR
+    assert "NOT sent" in supervisor.runtime_store.load_plotter_readiness().message
+
+
 def test_jog_blocked_while_printing(tmp_path: Path) -> None:
     settings = OracleSupervisorSettings(runtime_db_path=tmp_path / "oracle.sqlite3")
     plotter_settings = _plotter_settings(tmp_path)
@@ -1008,16 +1028,19 @@ def test_a_stopped_print_records_its_line_and_resumes_from_it(tmp_path: Path) ->
             seen.append(PlotterStore(supervisor.plotter_settings.db_path).load_runtime_state())
             return self.settings.spool_root / f"{sheet_id}.gcode"
 
-    supervisor, _ = _supervisor_with_transport(tmp_path, StopAtTwo)
+    supervisor, transport = _supervisor_with_transport(tmp_path, StopAtTwo)
     supervisor.plotter_settings.spool_root.mkdir(parents=True, exist_ok=True)
     supervisor._stream_gcode(
         "G0 X1 Y1\nG1 X2 Y2\nG1 X3 Y3\nG1 X4 Y4\n", sheet_id="job", label="job", gui_settings=GuiSettings()
     )
 
     assert supervisor.paused_print()["sent"] == 2  # type: ignore[index]
-    supervisor._print_preflight = lambda *_a, **_k: None  # type: ignore[method-assign]
+    synced: list[bool] = []
+    # the pen-up before a resume must have finished moving before the Idle check (audit 2026-12-10 F-006)
+    supervisor._print_preflight = lambda *_a, **_k: synced.append("G4 P0.01" in transport.commands)  # type: ignore[method-assign]
     supervisor.resume_paused_print(GuiSettings())
 
+    assert synced == [True]
     assert sent[1].rstrip().endswith("G1 X3 Y3\nG1 X4 Y4")
     assert supervisor.paused_print() is None  # finished: nothing left to resume
     # progress after a resume counts against the whole drawing, not the remainder
@@ -1264,3 +1287,16 @@ def test_resume_puts_an_m3_pen_back_down_after_the_travel() -> None:
 
     assert lines[1:] == ["G21", "G90", "M5", "G0 X11.000 Y21.000", "M3 S15", "G1 F3000.00", "G1 X12 Y22", "M5"]
     assert "M3 S15" not in resume_gcode(gcode, 3, GuiSettings()).splitlines()[:5]  # pen was up: stays up
+
+
+def test_cancel_print_forgets_the_resume_point(tmp_path: Path) -> None:
+    """Audit 2026-12-10 F-018: a stopped print could only be resumed, never abandoned."""
+    supervisor, _ = _supervisor_with_transport(tmp_path, DryTransport)
+    supervisor.paused_print_path.parent.mkdir(parents=True, exist_ok=True)
+    supervisor.paused_print_path.write_text('{"sent": 5, "total": 9}', encoding="utf-8")
+    assert supervisor.paused_print() is not None
+
+    state = supervisor.discard_paused_print()  # the GUI's blocking runner needs a result back
+
+    assert supervisor.paused_print() is None
+    assert state.message == "Paused print cancelled"

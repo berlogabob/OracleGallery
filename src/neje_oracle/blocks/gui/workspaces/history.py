@@ -56,7 +56,7 @@ def build(ctx: GuiContext) -> ui.card:
             rows = print_history(settings.db_path, settings.spool_root)
             with box:
                 if not rows:
-                    helper_text("No prints yet.")
+                    helper_text("No prints yet. Every print started from CREATE or VERIFY is listed here.")
                 for row in rows:
                     with toolbar(full_width=True):
                         helper_text(row.when)

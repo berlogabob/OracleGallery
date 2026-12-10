@@ -26,9 +26,10 @@ from ..ui import (
     button_pad,
     card,
     helper_text,
+    micro_label,
+    number_field,
     primary_action_button,
     safe_action_button,
-    stop_button,
 )
 
 
@@ -60,6 +61,7 @@ def _next_action(ctx: GuiContext) -> None:
 
 
 def _jog_and_zero(ctx: GuiContext) -> None:
+    lock = ctx.lock_while_printing  # refused after the press before; now disabled for the print (audit 2026-12-10 F-017)
     with card("Manual motion", compact=True):
         ctx.ready_labels["motion_hint"] = helper_text("—")
         with ui.row().classes("gap-2 items-end"):
@@ -67,13 +69,13 @@ def _jog_and_zero(ctx: GuiContext) -> None:
                 ui.select(
                     {1.0: "1", 5.0: "5", 10.0: "10", 25.0: "25", 50.0: "50", 100.0: "100"},
                     value=1.0,
-                    label="Step mm",
+                    label="Step",
                 )
-                .props("dense outlined")
+                .props("dense outlined suffix=mm")  # the unit as a suffix: 'Step mm' / 'Feed mm/min' were cut off
                 .classes("w-24")
             )
             ctx.fields["jog_feed"] = (
-                ui.number("Feed mm/min", value=1000, min=1, step=100).props("dense outlined").classes("w-24")
+                number_field("Feed", value=1000, min=1, step=100).props("dense outlined suffix=mm/min").classes("w-28")
             )
         # A real cross. The middle cell used to hold Y-, which put the two Y buttons on the
         # same row as X- and X+ and left the pad reading as four scattered buttons.
@@ -81,26 +83,26 @@ def _jog_and_zero(ctx: GuiContext) -> None:
         # Y+ moves the pen toward them, so Y- sits on top and Y+ at the bottom.
         with button_pad():
             ui.label("")
-            safe_action_button("Y-", ctx.jog_y_negative)
+            lock(safe_action_button("Y-", ctx.jog_y_negative))
             ui.label("")
-            safe_action_button("X-", ctx.jog_x_negative)
-            safe_action_button("0", ctx.go_to_work_zero).tooltip(
+            lock(safe_action_button("X-", ctx.jog_x_negative))
+            lock(safe_action_button("0", ctx.go_to_work_zero)).tooltip(
                 "Go to work zero: pen up, then move to the chosen anchor point of the drawing."
             )
-            safe_action_button("X+", ctx.jog_x_positive)
+            lock(safe_action_button("X+", ctx.jog_x_positive))
             ui.label("")
-            safe_action_button("Y+", ctx.jog_y_positive)
+            lock(safe_action_button("Y+", ctx.jog_y_positive))
             ui.label("")
         # Same 3-column pad as the jog cross, so every rail button shares one column rule.
         # Homing is routine setup, not a caution action (audit F-022/F-026); the pen pair were
         # once bare text with no button chrome (audit F-007, F-023).
         with button_pad():
-            safe_action_button("HOME X", lambda: ctx.home_axis("X"))
-            safe_action_button("HOME ALL", ctx.home_xy)
-            safe_action_button("HOME Y", lambda: ctx.home_axis("Y"))
-            safe_action_button("PEN UP", ctx.pen_up)
+            lock(safe_action_button("HOME X", lambda: ctx.home_axis("X")))
+            lock(safe_action_button("HOME ALL", ctx.home_xy))
+            lock(safe_action_button("HOME Y", lambda: ctx.home_axis("Y")))
+            lock(safe_action_button("PEN UP", ctx.pen_up))
             ui.label("")
-            safe_action_button("PEN DOWN", ctx.pen_down)
+            lock(safe_action_button("PEN DOWN", ctx.pen_down))
         anchor_buttons: dict[str, Any] = {}
 
         def select_anchor(anchor: str) -> None:
@@ -111,6 +113,9 @@ def _jog_and_zero(ctx: GuiContext) -> None:
             anchor_buttons[anchor].props(remove="flat").props("color=primary outline")
             ctx.refresh_canvas_map()
 
+        micro_label("Anchor of the drawing").tooltip(  # one line: two put the rail past an 800px window
+            "The point of the drawing that lands on work zero."
+        )
         with button_pad():
             for anchor, symbol in zip(WORK_ZERO_ANCHORS, "↖↑↗←•→↙↓↘", strict=True):
                 button = safe_action_button(symbol, lambda anchor=anchor: select_anchor(anchor))
@@ -119,14 +124,13 @@ def _jog_and_zero(ctx: GuiContext) -> None:
                 if ctx.settings.work_zero_anchor == anchor:
                     button.props(remove="flat").props("color=primary outline")
         # Zeroing concludes the jog flow: fix paper, jog to the upper-left origin, lower Z
-        # to pen contact, then confirm. It moves the machine's idea of where the sheet is,
-        # hence the danger treatment.
-        # Danger-outline, not a fourth danger fill: the re-audit found four identical
-        # red fills on one screen diluting the stop family (F-114). Consequential, not a stop.
-        stop_button("SET WORK ZERO", ctx.set_work_zero).classes("w-full").tooltip(
+        # to pen contact, then confirm. It is this card's one advancing action, so it is the
+        # primary button: a red outline on every screen spent the stop colour on a routine
+        # step (audit 2026-12-10 F-016). Its confirm dialog still guards the press.
+        lock(primary_action_button("SET WORK ZERO", ctx.set_work_zero)).classes("w-full").tooltip(
             "Fix paper, jog to the chosen drawing anchor point, lower Z and set pen contact, then confirm."
         )
-        ctx.ready_labels["message"] = ui.label("-").classes("oracle-helper path-label")
+        ctx.ready_labels["message"] = helper_text("-")
         # On every tab: where the current drawing lands on the canvas, before PRINT refuses it.
         ctx.canvas_map = ui.html("")
         ctx.refresh_canvas_map()

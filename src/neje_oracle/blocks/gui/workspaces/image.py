@@ -656,7 +656,7 @@ def build_sections(
                     )
                 )
                 ctx.fields["image_width_mm"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Width mm",
                         value=STATE["width_mm"],
                         min=5,
@@ -667,7 +667,7 @@ def build_sections(
                     .classes("w-28")
                 )
                 ctx.fields["image_height_mm"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Height mm",
                         value=STATE["height_mm"],
                         min=5,
@@ -689,7 +689,7 @@ def build_sections(
                     ("crop_width", "Crop W %"),
                     ("crop_height", "Crop H %"),
                 ):
-                    ui.number(
+                    oracle.number_field(
                         crop_label,
                         value=STATE[crop_key],
                         min=0,
@@ -744,7 +744,7 @@ def build_sections(
 
             with ui.row().classes("gap-2 w-full items-center"):
                 cell_field = (
-                    ui.number(
+                    oracle.number_field(
                         "Cell mm",
                         value=STATE["cell_mm"],
                         min=0.2,
@@ -767,7 +767,7 @@ def build_sections(
                 ctx.fields["image_cell_mm"] = cell_field
                 built_controls["cell"] = cell_field
                 ctx.fields["image_detail"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Detail",
                         value=STATE["detail"],
                         min=0.2,
@@ -779,7 +779,7 @@ def build_sections(
                     .tooltip("Hatch: line spacing mm. Contour: band count. Ignored by halftone/dither.")
                 )
                 ctx.fields["image_gamma"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Gamma",
                         value=STATE["gamma"],
                         min=0.2,
@@ -952,7 +952,7 @@ def build_sections(
 
             with ui.row().classes("gap-2 w-full items-center"):
                 ctx.fields["sheet_cell_width_mm"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Cell width mm",
                         value=SHEET_STATE["cell_w"],
                         min=5,
@@ -963,7 +963,7 @@ def build_sections(
                     .classes("w-32")
                 )
                 ctx.fields["sheet_cell_height_mm"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Cell height mm",
                         value=SHEET_STATE["cell_h"],
                         min=5,
@@ -974,7 +974,7 @@ def build_sections(
                     .classes("w-32")
                 )
                 ctx.fields["sheet_gap_mm"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Gap mm",
                         value=SHEET_STATE["gap"],
                         min=0,
@@ -986,7 +986,7 @@ def build_sections(
                     .tooltip("0 = cells butt together. Above 0 = alley to cut in.")
                 )
                 ctx.fields["sheet_padding_mm"] = (
-                    ui.number(
+                    oracle.number_field(
                         "Padding mm",
                         value=SHEET_STATE["padding"],
                         min=0,
@@ -1009,7 +1009,7 @@ def build_sections(
                     .props("dense outlined")
                     .classes("w-32")
                 )
-                ui.number(
+                oracle.number_field(
                     "Sheet #",
                     value=SHEET_STATE["sheet_index"],
                     min=0,
@@ -1140,10 +1140,18 @@ def build_sections(
     sheet_handle = sheet_card_handle["handle"]
     return {
         "image": oracle.Section(
-            root=sections["image"], refresh=image_handle.refresh, print=image_handle.print, print_label="PRINT IMAGE"
+            root=sections["image"],
+            refresh=image_handle.refresh,
+            print=image_handle.print,
+            print_label="PRINT IMAGE",
+            ready=image_handle.ready,
         ),
         "sheet": oracle.Section(
-            root=sections["sheet"], refresh=sheet_handle.refresh, print=sheet_handle.print, print_label="PRINT SHEET"
+            root=sections["sheet"],
+            refresh=sheet_handle.refresh,
+            print=sheet_handle.print,
+            print_label="PRINT SHEET",
+            ready=sheet_handle.ready,
         ),
         # Motif saves to the bank instead of printing, so the strip only offers refresh.
         "motif": oracle.Section(root=sections["motif"], refresh=motif_refresh),
@@ -1283,10 +1291,12 @@ def _build_bank_card(ctx: GuiContext) -> Any:
                 return
             with ui.row().classes("w-full gap-2 flex-wrap"):
                 for name, polylines in motifs.items():
-                    with ui.column().classes("items-center gap-1"):
+                    # One bordered card per motif: drawing, name and DELETE read as one thing
+                    # (audit 2026-12-10 F-026: unframed, with thumbnails cropped to a single stroke).
+                    with ui.column().classes("motif-card"):
                         # motif_svg is what SAVE TO BANK writes, so the tile is the motif
                         # itself rather than a second rendering that could disagree.
-                        ui.html(motif_svg(polylines)).classes("preview-frame").style("width: 84px; height: 84px")
+                        ui.html(motif_svg(polylines)).classes("motif-thumb")
                         name_input = (
                             ui.input(value=name)
                             .props("dense outlined")
@@ -1303,7 +1313,7 @@ def _build_bank_card(ctx: GuiContext) -> Any:
                             repaint()
 
                         name_input.on("keydown.enter", rename)
-                        safe_action_button(
+                        oracle.stop_button(
                             "DELETE",
                             lambda name=name: ctx.confirm_action(
                                 "DELETE MOTIF",
@@ -1368,7 +1378,7 @@ def _build_motif_card(
             # write it under the new name.
             MOTIF_STATE["svg"] = ""
             if not STATE["bytes"]:
-                preview.content = ""
+                preview.content = oracle.preview_message("Upload a picture on IMAGE, crop it to one motif, then trace it here.")
                 preview.update()
                 status_label.set_text("Upload a picture on IMAGE to begin")
                 return
@@ -1387,7 +1397,7 @@ def _build_motif_card(
 
         def show(outcome: tuple[str, int, int] | Exception) -> None:
             if isinstance(outcome, Exception):
-                preview.content = ""
+                preview.content = oracle.preview_message(str(outcome))
                 preview.update()
                 status_label.set_text(str(outcome))
                 return
@@ -1417,7 +1427,7 @@ def _build_motif_card(
                 .tooltip("Contour at 1 band gives a single outline; more bands double every stroke.")
             )
             ctx.fields["motif_cell_mm"] = (
-                ui.number(
+                oracle.number_field(
                     "Cell mm",
                     value=MOTIF_STATE["cell_mm"],
                     min=0.1,
@@ -1431,7 +1441,7 @@ def _build_motif_card(
 
         with oracle.toolbar(full_width=True):
             ctx.fields["motif_despeckle_mm"] = (
-                ui.number(
+                oracle.number_field(
                     "Despeckle mm",
                     value=MOTIF_STATE["despeckle_mm"],
                     min=0,
@@ -1443,7 +1453,7 @@ def _build_motif_card(
                 .tooltip("Drops strokes whose bounding box is smaller than this.")
             )
             ctx.fields["motif_simplify_mm"] = (
-                ui.number(
+                oracle.number_field(
                     "Simplify mm",
                     value=MOTIF_STATE["simplify_mm"],
                     min=0,

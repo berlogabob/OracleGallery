@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import html
+import re
 import tempfile
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -58,7 +60,9 @@ def danger_action_button(label: str, on_click: Callable[..., Any]) -> Any:
 
 
 def stop_button(label: str, on_click: Callable[..., Any]) -> Any:
-    """Halts the current print: danger-outlined -- loud, but subordinate to the e-stop.
+    """Halts the current print, or opens the confirm for something that aborts, overwrites or
+    deletes: danger-outlined -- loud, but subordinate to the e-stop. The danger *fill* is the
+    emergency stop's and a destructive Confirm's only (audit 2026-12-10 F-016).
 
     The audit's one sev-4 (F-001): the two most consequential controls were the only raw
     Quasar buttons in the app, STOP PRINT white-on-gold at 1.7:1. Both now carry the
@@ -170,8 +174,47 @@ def preview_pane() -> Any:
     return ui.html().classes("preview-frame")
 
 
+def preview_message(text: str) -> str:
+    """What an empty preview says instead of nothing: the reason, or the next step.
+
+    A blank grey pane with the reason in a 12px line of another card read as 'broken'
+    (audit 2026-12-10 F-008, F-035).
+    """
+    return f'<div class="preview-message">{html.escape(text)}</div>'
+
+
+_TOO_BIG = re.compile(r"SVG extends to ([\d.]+)mm which exceeds the ([\d.]+)mm (width|height) limit")
+
+
+def plain_render_error(message: str, advice: str = "Make it smaller.") -> str:
+    """The G-code builder's size refusal in the operator's terms, with what to change."""
+    match = _TOO_BIG.search(message)
+    if match is None:
+        return message
+    size, limit, side = match.groups()
+    return (
+        f"The drawing is {float(size):.0f} mm {'wide' if side == 'width' else 'tall'}; "
+        f"the sheet is {float(limit):.0f} mm. {advice}"
+    )
+
+
+def section_switch(options: dict[str, str], *, value: str) -> Any:
+    """The second-level tabs of a screen, styled as the top bar's tabs: one tab look, two levels.
+
+    They were a filled blue segmented control under underlined text tabs (audit 2026-12-10 F-030).
+    """
+    return ui.toggle(options, value=value).props("dense no-caps flat toggle-color=primary").classes("section-switch")
+
+
 def warning_banner(text: str) -> Any:
     return ui.label(text).classes("warning-banner")
+
+
+@contextmanager
+def action_banner() -> Any:
+    """A warning banner that carries its own way out: the state, then the buttons that resolve it."""
+    with ui.row().classes("warning-banner action-banner") as element:
+        yield element
 
 
 def log_viewer(lines: list[str]) -> Any:
@@ -205,6 +248,42 @@ def switch(label: str, *, value: bool = False, on_change: Callable[..., Any] | N
     return control
 
 
+class _DecimalNumber(ui.number):
+    """ui.number drawn as text: a dot on every machine, and a typed comma is read as one.
+
+    A native number input is drawn in the operator's OS number format, so a comma locale showed
+    'Pen width mm 0,3' beside readouts the app prints as 0.3 -- and the page language does not
+    change that in Chromium (audit 2026-12-10 F-025). Arrow Up/Down still step.
+    shortcut: no spinner arrows and no wheel stepping, add them here if they are missed.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._props["type"] = "text"
+        self._props["inputmode"] = "decimal"
+        self.on("keydown.up.prevent", lambda: self._step_by(1))
+        self.on("keydown.down.prevent", lambda: self._step_by(-1))
+
+    def _step_by(self, direction: int) -> None:
+        step = float(self._props.get("step") or 1)
+        self.value = round(float(self.value or 0) + direction * step, 6)
+        self.sanitize()
+
+    def _event_args_to_value(self, e: Any) -> float | None:
+        text = str(e.args or "").replace(",", ".").strip()
+        if not text:
+            return None
+        try:
+            return float(text)
+        except ValueError:  # '-' or 'abc' on the way to a number: keep the last one, blur redraws it
+            return self.value
+
+
+def number_field(*args: Any, **kwargs: Any) -> Any:
+    """A numeric field. Same arguments as ui.number; see _DecimalNumber for why it is not one."""
+    return _DecimalNumber(*args, **kwargs)
+
+
 def number_control(
     fields: dict[str, Any],
     key: str,
@@ -221,7 +300,9 @@ def number_control(
     commit_on_blur: bool = False,
 ) -> Any:
     control = (
-        ui.number(label, value=value, min=min_value, max=max_value, step=step).props(_FIELD_PROPS).classes(width_class)
+        number_field(label, value=value, min=min_value, max=max_value, step=step)
+        .props(_FIELD_PROPS)
+        .classes(width_class)
     )
     if commit_on_blur:
         # For validated fields: per-keystroke commits see "2" on the way to "2450" and
@@ -278,8 +359,8 @@ def file_upload(label: str, on_upload: Callable[..., Any], *, accept: str = IMAG
     """
     return (
         ui.upload(label=label, on_upload=on_upload)
-        .props(f"accept={accept} max-files=1 auto-upload {props}".strip())
-        .classes("w-full")
+        .props(f"accept={accept} max-files=1 auto-upload flat bordered {props}".strip())
+        .classes("oracle-upload w-full")
     )
 
 
@@ -330,6 +411,7 @@ class Section:
     refresh: Callable[[], Any] | None = None
     print: Callable[[], Any] | None = None  # async
     print_label: str = ""
+    ready: Callable[[], bool] | None = None  # False while there is nothing to print: the strip disables PRINT
     on_show: Callable[[], None] | None = None
 
 
@@ -356,12 +438,17 @@ class RenderCard:
         self.travel: Any = None
         # Name of the last successful render, so print does not re-run render() just for it.
         self.name = ""
+        # Why there is nothing to print ('Type some text first.'), or "" when there is.
+        self.error = ""
         self._refresh: Callable[[], None] = lambda: None
         self._print: Callable[[], Any] = lambda: None
         self._drop_in_flight: Callable[[], None] = lambda: None
 
     def refresh(self) -> None:
         self._refresh()
+
+    def ready(self) -> bool:
+        return not self.error
 
     def invalidate(self) -> None:
         """Knobs changed: clear the printable bytes, and discard a render still running on
@@ -407,6 +494,7 @@ def render_card(
     on_render: Callable[[str], None] | None = None,
     preview_slot: Any = None,
     actions: bool = True,
+    too_big_advice: str = "Make it smaller.",
 ) -> RenderCard:
     """A source, its knobs, an honest preview, a time estimate, and one print button.
 
@@ -460,6 +548,10 @@ def render_card(
             if hasattr(ctx, "refresh_canvas_map"):
                 ctx.refresh_canvas_map()
 
+        def relock() -> None:
+            if hasattr(ctx, "apply_print_locks"):  # the strip's PRINT follows whether there is a drawing
+                ctx.apply_print_locks()
+
         def compute() -> tuple[Render, str, str, str] | Exception:
             """Everything slow, nothing that touches the page. Safe to run off the loop."""
             try:
@@ -495,15 +587,19 @@ def render_card(
             show_footprint(None if isinstance(outcome, Exception) else outcome[0].polylines)
             if isinstance(outcome, Exception):
                 handle.svg = ""
+                handle.error = plain_render_error(str(outcome), too_big_advice)
                 if on_render is not None:
                     on_render("")
-                preview.content = ""
+                preview.content = preview_message(handle.error)
                 preview.update()
-                cost.set_text(str(outcome))
+                cost.set_text(handle.error if preview_slot is not None else "")
+                relock()
                 return
             result, svg, shown, text = outcome
             handle.name = result.name
             handle.svg = svg
+            handle.error = ""
+            relock()
             # Lets a workspace keep mirroring the printable bytes into its own state, which
             # is what existing callers and their tests already read.
             if on_render is not None:
@@ -537,6 +633,9 @@ def render_card(
                 return
             # A long render left the old cost line up, so it read as "preview does nothing".
             cost.set_text("Rendering preview...")
+            if not handle.svg:  # nothing on screen to keep: say so where the picture will be (audit 2026-12-10 F-027)
+                preview.content = preview_message("Rendering preview...")
+                preview.update()
             background_tasks.create(refresh_in_background(), name="render_card.refresh")
 
         async def do_print() -> Any:
@@ -547,7 +646,8 @@ def render_card(
                 if outcome is not None:
                     apply(outcome)
             if not handle.svg:
-                ui.notify("Nothing to print yet.", color="warning")
+                # The reason on screen, not 'Nothing to print yet.' beside it (audit 2026-12-10 F-008).
+                ui.notify(handle.error or "Nothing to print yet.", color="warning")
                 return False
             return await ctx.print_svg_payload(handle.svg.encode("utf-8"), f"{handle.name}.svg")
 

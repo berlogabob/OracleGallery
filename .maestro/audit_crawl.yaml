@@ -1,15 +1,31 @@
-url: http://127.0.0.1:8787
+url: http://127.0.0.1:8799
+name: navigate_workspaces
+tags: [audit]
 ---
-# Three screens now, not seven module-named tabs. Connecting, homing and zeroing are on none
-# of them -- they live in the machine rail, visible from all three.
-- openLink: http://127.0.0.1:8787
+# Runs against the audit sandbox on :8799 (neje-draw, scratch data, fake board) -- never the live
+# GUI on 8788: these flows press machine controls. Maestro web is fixed at ~1024 px wide, where the
+# layout stacks the workspace under the machine rail, hence the scrollUntilVisible before each tap.
+# A tap sent while the page is still settling only hovers the button, hence the waits and re-taps.
+# Both workspaces and their sections are reachable.
+- launchApp
 - extendedWaitUntil:
-    visible: "THE ORACLE OPERATOR"
-    timeout: 15000
-- takeScreenshot: audit/current/screens/01_print
-- tapOn: "CREATE"
-- takeScreenshot: audit/current/screens/02_create
+    visible: ".*IDLE.*"
+    timeout: 20000
 - tapOn: "SETUP"
-- takeScreenshot: audit/current/screens/03_setup
-- tapOn: "PRINT"
-- takeScreenshot: audit/current/screens/04_print_again
+- scrollUntilVisible: { element: "MACHINE", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "MACHINE"
+- scrollUntilVisible: { element: "RESTART BOARD", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "PEN"
+- scrollUntilVisible: { element: "SAVE AS PROFILE", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- scrollUntilVisible: { element: "CREATE", direction: UP, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "CREATE"
+- scrollUntilVisible: { element: "SKETCH", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "TEXT"
+- scrollUntilVisible: { element: "PRINT TEXT", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- assertVisible: "PRINT TEXT"

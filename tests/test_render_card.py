@@ -85,7 +85,9 @@ def test_a_render_failure_speaks_to_the_operator_instead_of_raising(monkeypatch:
     card.refresh()
 
     assert card.svg == "", "a failed render must not leave stale bytes ready to print"
-    assert card.preview.content == "", "nor a stale picture suggesting it worked"
+    # No stale picture suggesting it worked: the pane says why instead (audit 2026-12-10 F-008, F-035).
+    assert "<svg" not in card.preview.content and "cell size too small for this sheet" in card.preview.content
+    assert card.error == "cell size too small for this sheet" and not card.ready()
 
 
 def test_cost_line_only_mentions_pen_lifts_when_they_matter() -> None:

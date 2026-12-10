@@ -1,0 +1,53 @@
+url: http://127.0.0.1:8799
+name: blocked_print_then_recover
+tags: [audit]
+---
+# Runs against the audit sandbox on :8799 (neje-draw, scratch data, fake board) -- never the live
+# GUI on 8788: these flows press machine controls. Maestro web is fixed at ~1024 px wide; the
+# scrollUntilVisible steps date from when that width stacked the layout and now pass at once.
+# A tap sent while the page is still settling only hovers the button, hence the waits and re-taps.
+# Press PRINT before the machine is ready, read the refusal, fix it, print.
+- launchApp
+- extendedWaitUntil:
+    visible: ".*IDLE.*"
+    timeout: 20000
+- tapOn: "CREATE"
+- scrollUntilVisible: { element: "SKETCH", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: "TEXT"
+- scrollUntilVisible: { element: "PRINT TEXT", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: { text: "PRINT TEXT", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "Set work zero first.*" }
+    commands:
+      - tapOn: { text: "PRINT TEXT", retryTapIfNoChange: false }
+- extendedWaitUntil:
+    visible: "Set work zero first.*"
+    timeout: 15000
+- tapOn: "OK"
+- scrollUntilVisible: { element: "SET WORK ZERO", direction: UP, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: { text: "SET WORK ZERO", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "CONFIRM" }
+    commands:
+      - tapOn: { text: "SET WORK ZERO", retryTapIfNoChange: false }
+- tapOn: { text: "CONFIRM", retryTapIfNoChange: false }
+- runFlow:
+    when: { visible: "CONFIRM" }
+    commands:
+      - tapOn: { text: "CONFIRM", retryTapIfNoChange: false }
+- extendedWaitUntil:
+    visible: "Work zero set; plotter ready"
+    timeout: 15000
+- scrollUntilVisible: { element: "PRINT TEXT", direction: DOWN, timeout: 15000 }
+- waitForAnimationToEnd: { timeout: 1500 }
+- tapOn: { text: "PRINT TEXT", retryTapIfNoChange: false }
+- runFlow:
+    when: { notVisible: "Printing\\.\\.\\." }
+    commands:
+      - tapOn: { text: "PRINT TEXT", retryTapIfNoChange: false }
+- extendedWaitUntil:
+    visible: "Drawing printed.*"
+    timeout: 90000

@@ -57,11 +57,21 @@ from .settings_io import (
 from .support import (
     _field_or_default,
     canvas_map_svg,
+    draw_chip_text,
     format_progress,
+    plain_modal_state,
     read_plotter_status,
     read_upload_event_payload,
 )
-from .ui import card, danger_action_button, helper_text, notify_if_connected, safe_action_button, toolbar
+from .ui import (
+    card,
+    danger_action_button,
+    helper_text,
+    notify_if_connected,
+    primary_action_button,
+    safe_action_button,
+    toolbar,
+)
 
 # The three screens. Anything else -- including the seven module-named tabs these replaced --
 # falls back to PRINT, which is where an operator should land anyway.
@@ -219,6 +229,7 @@ class GuiContext:
         self._frame_stop = False
         self._frame_task: asyncio.Task[Any] | None = None
         self._print_running = False
+        self._controller_state = ""  # the board's own word from the last probe: Idle, Run, Hold:0, Alarm
         self._pen_change_after_stop = False
         self.trace_button: Any = None
         # Live print progress readout for CREATE's strip, shown only while a sheet draws.
@@ -289,6 +300,17 @@ class GuiContext:
         self.logs_view: Any = None
         self.uploaded_svg_label: Any = None
         self.offline_banner: Any = None
+        # A stopped print says where it stands and carries its own way on (audit 2026-12-10 F-004, F-018).
+        self.print_banner: Any = None
+        self.print_banner_label: Any = None
+        self.print_banner_resume: Any = None
+        self.print_banner_cancel: Any = None
+        self._print_locked: list[tuple[Any, bool, Callable[[], bool] | None]] = []
+        self._streaming = False  # the last refresh_status saw a print streaming (any tab's)
+        self._refusals: list[Any] = []  # persistent refusal toasts still on screen
+        self._probed = False  # no answer from the board yet, online or offline: the chip says CONNECTING
+        self._board_values: dict[str, float] = {}  # controller settings as last read, to tell what a write changes
+        self.recovery_buttons: dict[str, Any] = {}  # board state -> the SETUP > MACHINE button that clears it
         self.workspace_tabs: Any = None
 
     # ---- settings persistence -------------------------------------------------
@@ -486,6 +508,7 @@ class GuiContext:
             return
         self.uploaded_svg["name"] = name
         self.uploaded_svg["bytes"] = data
+        self.apply_print_locks()
         self.uploaded_svg_label.set_text(f"Selected: {name}")
         ui.notify(f"Selected SVG: {name}", color="positive")
 
@@ -495,22 +518,20 @@ class GuiContext:
             return
         self.pull_settings_from_fields()
         self._save_settings()
-        ui.notify("Printing SVG...", color="info")
-        state = await self._blocking(
+        progress = ui.notification("Printing...", color="info")
+        ok = await self._run_print(
             self.supervisor.print_uploaded_svg,
             self.settings,
             svg_bytes=self.uploaded_svg["bytes"],
             original_name=str(self.uploaded_svg["name"] or "uploaded.svg"),
         )
-        if state.status == ComponentStatus.STOPPED:
+        if not ok and not progress.is_deleted:
+            progress.dismiss()
+        if ok:
             self.uploaded_svg["bytes"] = b""
             self.uploaded_svg["name"] = ""
             self.uploaded_svg_label.set_text("No SVG selected")
-            ui.notify(state.message, color="positive")
-        else:
-            self.notify_refusal(state.last_error or state.message, error=state.status == ComponentStatus.ERROR)
-        self.refresh_status()
-        self.refresh_logs()
+            self.apply_print_locks()
 
     @_instrumented("print_svg")
     async def print_svg_payload(self, svg_bytes: bytes, name: str) -> bool:
@@ -527,24 +548,37 @@ class GuiContext:
             self._frame_stop = True
             ui.notify("Finishing the frame lap, then printing...", color="info")
             await self._frame_task
-        ui.notify("Printing SVG...", color="info")
-        return await self._run_print(
+        progress = ui.notification("Printing...", color="info")
+        ok = await self._run_print(
             self.supervisor.print_uploaded_svg, self.settings, svg_bytes=svg_bytes, original_name=name
         )
+        if not ok and not progress.is_deleted:
+            progress.dismiss()  # 'Printing...' beside the refusal said both at once (audit 2026-12-10 F-010)
+        return ok
 
     async def _run_print(self, start: Any, *args: Any, **kwargs: Any) -> bool:
+        # A print button pressed during a print is refused by the supervisor. That refused
+        # call must not clear the flag of the print still streaming: CHANGE PEN reads it, and
+        # went dead for the rest of the print (audit 2026-12-10 F-002).
+        mine = not self._print_running
         self._print_running = True
+        self.apply_print_locks()  # at once, not at the next 2 s status tick: a second press lands in between
         try:
             state = await self._blocking(start, *args, **kwargs)
         finally:
-            self._print_running = False
-        if self._pen_change_after_stop:
+            if mine:
+                self._print_running = False
+                self.apply_print_locks()
+        if mine and self._pen_change_after_stop:
             self._pen_change_after_stop = False
             if self.supervisor.paused_print() is not None:
                 await self._pen_change_dialog()
                 return True
         ok = state.status == ComponentStatus.STOPPED
         if ok:
+            # A stream only returns after the board reported Idle. Without this the chip kept the last
+            # state polled during the print -- HOLD, after a resumed emergency stop -- until the next probe.
+            self._controller_state = "Idle"
             ui.notify(state.message, color="positive")
         elif state.status == ComponentStatus.ERROR and (paused := self.supervisor.paused_print()) is not None:
             self._failed_print_dialog(state.last_error or state.message, paused)
@@ -570,7 +604,7 @@ class GuiContext:
 
             with toolbar():
                 safe_action_button("NOT NOW", dialog.close)
-                danger_action_button(f"RESUME FROM LINE {line}", resume)
+                primary_action_button(f"RESUME FROM LINE {line}", resume)  # the way on, not a danger
         dialog.open()
 
     async def generate_dry_run(self) -> None:
@@ -615,14 +649,9 @@ class GuiContext:
         except Exception as exc:  # noqa: BLE001 -- a sheet that will not fit the bed raises, and that is normal
             ui.notify(f"{building} failed: {exc}", color="negative")
             return
-        state = await self._blocking(
+        await self._run_print(
             self.supervisor.print_gcode_file, Path(output["gcode"]), label=label, gui_settings=self.settings
         )
-        ui.notify(
-            state.message if state.status == ComponentStatus.STOPPED else (state.last_error or state.message),
-            color="positive" if state.status == ComponentStatus.STOPPED else "warning",
-        )
-        self.refresh_status()
         self.refresh_logs()
 
     def print_pen_cal(self) -> None:
@@ -632,6 +661,7 @@ class GuiContext:
             lambda: self._print_sheet(
                 generate_pen_cal_sheet, label=f"pen cal {self.settings.pen_profile or 'unsaved'}", building="Pen cal"
             ),
+            destructive=False,
         )
 
     def print_z_range(self) -> None:
@@ -640,6 +670,7 @@ class GuiContext:
             "Sweeps pen-down depth from 0 to -12mm and then tests pen-up clearance. Use after a "
             "mechanics change, on a sheet you do not mind losing.",
             lambda: self._print_sheet(generate_z_range_sheet, label="z range", building="Z range sheet"),
+            destructive=False,
         )
 
     async def trace_outline(self) -> None:
@@ -825,7 +856,18 @@ class GuiContext:
         # The bar's fact tiles are gone; each fact now has one home. Work zero: the rail's
         # readiness line and the blockers list. Queue online-ness: the blockers list, with
         # detail on PRINT. Sheet id: PRINT's canvas readouts. State: the chip.
-        self._set_state_chip(status_text)
+        chip_text = status_text
+        if not self.oracle:
+            paused = self.supervisor.paused_print() if "paused" in status_text else None
+            chip_text = draw_chip_text(status_text, self._controller_state, paused)
+            if not self._probed:  # cold start: the board has not answered yet, so IDLE would be a guess
+                chip_text = "connecting"
+        self._set_state_chip(chip_text)
+        printing = status.get("status") == RuntimeStatus.PRINTING.value
+        self._refresh_print_banner(printing)
+        self._streaming = printing
+        streaming = printing or self._print_running or self._frame_task is not None
+        self.apply_print_locks()
         if self.offline_banner is not None:
             self.offline_banner.set_visibility(self._fluidnc_offline)
         if self.ready_labels.get("motion_hint") is not None:
@@ -833,11 +875,12 @@ class GuiContext:
             # whatever the actual state was (F-004 residual).
             if self._fluidnc_offline:
                 motion_hint = "Offline — connect on SETUP first."
-            elif "run" in status_text.lower():
-                motion_hint = "Blocked while G-code streams."
+            elif streaming or "run" in status_text.lower():
+                motion_hint = "Locked while the plotter is printing. STOP PRINT first."
             else:
-                motion_hint = "Jog is live. Step and feed apply to the next move."
+                motion_hint = ""  # nothing to explain; the line only appears with a reason (rail height, F-023)
             self.ready_labels["motion_hint"].set_text(motion_hint)
+            self.ready_labels["motion_hint"].set_visibility(bool(motion_hint))
         if self.blockers_label is not None:
             self.blockers_label.set_text(f"blockers: {' · '.join(blockers)}" if blockers else "nothing blocking")
         if self.next_action_button is not None:
@@ -863,7 +906,10 @@ class GuiContext:
                 self.next_action_hint.set_text(hint)
                 self.next_action_hint.set_visibility(bool(hint))
         if self.ready_labels:
-            self.ready_labels["message"].set_text(readiness.message)
+            message = readiness.message
+            if message == "Not ready":  # the default said nothing about why (audit 2026-12-10 F-010)
+                message = "Not ready: plotter offline" if self._fluidnc_offline else "Not ready: set work zero"
+            self.ready_labels["message"].set_text(message)
         if self.preview_progress_label is not None:
             if self.preview_mode["value"] == "printing":
                 self.preview_progress_label.set_text(
@@ -961,6 +1007,12 @@ class GuiContext:
         for the mid-print case only narrowed the blast radius; the coupling itself was the
         bug. Mode is an operator decision, made in the run-profile selector in service.py.
         """
+        # A refusal belongs to the screen it happened on; it used to follow the operator to the
+        # next one until OK was pressed (audit 2026-12-10 F-015).
+        for note in self._refusals:
+            if not note.is_deleted:
+                note.dismiss()
+        self._refusals.clear()
         workspace = _workspace_name(value)
         if workspace in VALID_WORKSPACES:
             self.active_workspace["value"] = workspace
@@ -1077,9 +1129,13 @@ class GuiContext:
         ("error", "\u25b2", "state-danger"),
         ("hold", "\u25ae\u25ae", "state-warn"),
         ("paus", "\u25ae\u25ae", "state-warn"),
+        # 'printing' matched nothing here and fell through to the offline cross (audit 2026-12-10 F-001).
+        ("print", "\u25b6", "state-run"),
+        ("prepar", "\u25b6", "state-run"),
         ("run", "\u25b6", "state-run"),
         ("jog", "\u25b6", "state-run"),
         ("idle", "\u25cf", "state-ok"),
+        ("connect", "\u25cb", "state-offline"),
     )
 
     def _set_state_chip(self, status_text: str) -> None:
@@ -1108,8 +1164,12 @@ class GuiContext:
             labels["webui"].set_text("online" if result.get("http_online") else "offline")
         if "telnet" in labels:
             labels["telnet"].set_text("online" if result.get("telnet_online") else "offline")
+        self._controller_state = str(result.get("controller_state") or "")
+        board = self._controller_state.split(":")[0].strip().lower()
+        for states, button in self.recovery_buttons.items():
+            button.set_enabled(board in states or board not in ("idle", "run", "jog", "home", "alarm", "hold", "door"))
         if "state" in labels:
-            labels["state"].set_text(str(result.get("controller_state") or "Unknown"))
+            labels["state"].set_text(self._controller_state or "Unknown")
         if "mpos" in labels:
             labels["mpos"].set_text(_format_gui_tuple(result.get("machine_position")))
         position = result.get("machine_position")
@@ -1154,13 +1214,13 @@ class GuiContext:
         if "pins" in labels:
             labels["pins"].set_text(str(result.get("pins") or "none"))
         if "modal" in labels:
-            labels["modal"].set_text(str(result.get("modal_state") or "-").replace("\n", " | "))
+            labels["modal"].set_text(plain_modal_state(str(result.get("modal_state") or "")))
         if "target" in labels:
             labels["target"].set_text(f"{result.get('http_url') or '-'} · {result.get('host')}:{result.get('port')}")
         if "message" in labels:
             labels["message"].set_text(str(result.get("message") or result.get("last_error") or "-"))
 
-    def confirm_action(self, title: str, message: str, action: Any) -> None:
+    def confirm_action(self, title: str, message: str, action: Any, *, destructive: bool = True) -> None:
         with ui.dialog() as dialog, card():
             ui.label(title).classes("text-sm font-bold")
             helper_text(message)
@@ -1178,7 +1238,8 @@ class GuiContext:
 
             with ui.row().classes("gap-2"):
                 safe_action_button("Cancel", dialog.close)
-                danger_action_button("Confirm", confirmed)
+                # Red is for a confirm that loses or aborts something; a routine one is the way forward.
+                (danger_action_button if destructive else primary_action_button)("Confirm", confirmed)
         dialog.open()
 
     def _notify_fluidnc_offline(self, detail: str) -> None:
@@ -1200,7 +1261,6 @@ class GuiContext:
             "Plotter offline — check power and WiFi, then press CONNECT on SETUP.",
             caption=detail,
             type="negative",
-            position="top",
             close_button="DISMISS",
             timeout=8000,
         )
@@ -1227,23 +1287,29 @@ class GuiContext:
             ui.notify(success_message, color="positive")
         else:
             ui.notify(state.message, color="positive" if state.status == ComponentStatus.RUNNING else "warning")
-        if refresh_probe:
+        if refresh_probe or state.status == ComponentStatus.ERROR:
+            # After a failure too: a failed homing leaves the board in Alarm while the chip
+            # said IDLE, and UNLOCK is only offered for the state the GUI last saw.
             await self.check_fluidnc(scan=False)
         self.refresh_status()
         self.refresh_logs()
         self.restore_workspace()
 
-    async def check_fluidnc(self, *, scan: bool = False) -> None:
-        if self._frame_task is not None:  # a second connection mid-stream crashed the board (2026-11-27)
-            return
-        notify_if_connected("Checking FluidNC...", color="info")
+    async def check_fluidnc(self, *, scan: bool = False, pressed: bool = False) -> None:
+        if self._frame_task is not None or self._print_running or self.supervisor.is_printing():
+            return  # a second connection mid-stream crashed the board (2026-11-27)
+        if pressed:  # a pressed CONNECT always ends in a result, also the tenth time offline (audit 2026-12-10 F-020)
+            self._fluidnc_offline_notified = False
+        notify_if_connected("Looking for the plotter...", color="info")
         try:
             probe = await self._blocking(self.supervisor.probe_fluidnc, scan=scan)
         except Exception as exc:  # noqa: BLE001
+            self._probed = True
             notify_if_connected(f"FluidNC check failed: {exc}", color="negative")
             self.refresh_logs()
             self.restore_workspace()
             return
+        self._probed = True
         if probe is None:  # ponytail: no configured endpoint yet — offline, not an error
             self._fluidnc_offline = True
             self.update_fluidnc_labels({"controller_state": "Offline", "message": "No FluidNC endpoint configured"})
@@ -1264,13 +1330,16 @@ class GuiContext:
         self.restore_workspace()
 
     async def scan_fluidnc(self) -> None:
-        await self.check_fluidnc(scan=True)
+        await self.check_fluidnc(scan=True, pressed=True)
 
     def set_work_zero(self) -> None:
         self.confirm_action(
             "SET WORK ZERO",
-            "Current XY becomes G54 X0 Y0. Z is not zeroed; Z moves use absolute configured values. Use after placing the tool at the upper-left origin.",
+            "First jog the pen to the point of the paper where the drawing's anchor (top-left unless changed "
+            "below the jog keys) should land. Confirm: where the pen stands now becomes the drawing's zero. "
+            "Pen height is not changed.",
             self._set_work_zero_then_print,
+            destructive=False,
         )
 
     async def _set_work_zero_then_print(self) -> None:
@@ -1281,22 +1350,25 @@ class GuiContext:
     def home_xy(self) -> None:
         self.confirm_action(
             "HOME ALL",
-            "The plotter will run FluidNC homing command $H. Use this when FluidNC rejects single-axis homing.",
+            "The head travels to the homing corner on every axis. Keep the bed clear.",
             lambda: self.fluidnc_action(
                 "home all", self.supervisor.home_xy_fluidnc, refresh_probe=False, success_message="Homed all axes"
             ),
+            destructive=False,
         )
 
     def home_axis(self, axis: str) -> None:
         self.confirm_action(
             f"HOME {axis}",
-            f"Single-axis homing sends $H={axis}. Use only if this FluidNC config supports it.",
+            f"The head travels to the {axis} end of the homing corner. Keep the bed clear. "
+            "If the plotter refuses, use HOME ALL.",
             lambda: self.fluidnc_action(
                 f"home {axis}",
                 lambda: self.supervisor.home_fluidnc(axis),
                 refresh_probe=False,
                 success_message=f"Homed {axis}",
             ),
+            destructive=False,
         )
 
     async def poll_position(self) -> None:
@@ -1327,7 +1399,7 @@ class GuiContext:
                 self._machine_xy,
                 drawing=self.drawing_mm,
                 anchor=WORK_ZERO_ANCHORS.get(self.settings.work_zero_anchor, (0.0, 0.0)),
-                width_px=180,
+                width_px=140,  # a footprint, not a drawing: at 180 the rail ran 40px past an 800px window
             )
         )
 
@@ -1339,14 +1411,20 @@ class GuiContext:
         self.fields["sheet_x_mm"].set_value(round(self._machine_xy[0], 1))
         self.fields["sheet_y_mm"].set_value(round(self._machine_xy[1], 1))
 
-    async def load_controller_settings(self) -> None:
-        try:
-            values = await self._blocking(self.supervisor.read_controller_settings)
-        except RuntimeError:  # the tab closed or the board restarted mid-read; the next page load reads again
-            return
+    async def load_controller_settings(self, *, pressed: bool = False) -> None:
+        if self._print_running or self._frame_task is not None or self.supervisor.is_printing():
+            return  # the read is a second conversation with a board that is busy streaming
+        # Not _blocking: it raises on None, and None is this call's own 'the board did not answer'.
+        # That raise was swallowed here, so READ FROM BOARD offline said nothing (audit 2026-12-10 F-020).
+        values = await run.io_bound(self.supervisor.read_controller_settings)
         if values is None:
-            notify_if_connected("Could not read acceleration / travel from the board", color="warning")
+            if pressed:  # the read on page load stays quiet: the offline banner already says why
+                notify_if_connected(
+                    "The plotter did not answer, so nothing was read. Press CONNECT, then READ FROM BOARD again.",
+                    color="warning",
+                )
             return
+        self._board_values = dict(values)
         for name, value in values.items():
             if name in self.controller_fields:
                 self.controller_fields[name].set_value(value)
@@ -1377,11 +1455,24 @@ class GuiContext:
         values = {
             name: float(field.value) for name, field in self.controller_fields.items() if field.value not in (None, "")
         }
+        changed = {name: value for name, value in values.items() if value != self._board_values.get(name)}
+        if not self._board_values or not changed:
+            # The dialog read 'Set {} on the controller' and still offered the write (audit 2026-12-10 F-019).
+            ui.notify(
+                "Nothing to write: press READ FROM BOARD first, then change a value."
+                if not self._board_values
+                else "Nothing to write: the fields match what the board runs.",
+                color="warning",
+            )
+            return
+        listed = ", ".join(
+            f"{name.replace('_', ' ')} {self._board_values[name]:g} \u2192 {value:g}" for name, value in changed.items()
+        )
         self.confirm_action(
             "WRITE TO BOARD",
-            f"Set {values} on the controller and save its config file. The running config is backed up "
+            f"Set {listed} on the controller and save its config file. The running config is backed up "
             "to logs/fluidnc_backup first.",
-            lambda: self._write_controller_settings(values),
+            lambda: self._write_controller_settings(changed),
         )
 
     async def _write_controller_settings(self, values: dict[str, float]) -> None:
@@ -1560,12 +1651,19 @@ class GuiContext:
     def unlock_alarm(self) -> None:
         self.confirm_action(
             "UNLOCK ALARM",
-            "This sends $X. It clears FluidNC alarm state without moving the machine.",
+            "Clears the plotter's alarm. Nothing moves. Home again before the next print.",
             lambda: self.fluidnc_action("unlock", self.supervisor.unlock_fluidnc_alarm),
+            destructive=False,
         )
 
     @_instrumented("stop_print")
     async def stop_print(self) -> None:
+        busy = self._print_running or self._frame_task is not None or self.supervisor.is_printing()
+        if not self.oracle and not busy:
+            # It used to answer 'Stop requested; draining the last moves' and pause nothing
+            # (audit 2026-12-10 F-007). In the Oracle GUI the same button also pauses the queue.
+            ui.notify("Nothing is printing.", color="warning")
+            return
         self._frame_stop = True  # a looping frame trace must not start another lap
         state = await self._blocking(self.supervisor.stop_print)
         ui.notify(state.message, color="warning")
@@ -1586,10 +1684,76 @@ class GuiContext:
             return
         await self._pen_change_dialog()
 
+    def lock_while_printing(
+        self, element: Any, *, during_trace: bool = True, ready: Callable[[], bool] | None = None
+    ) -> Any:
+        """Disable a control for the length of a print instead of refusing it after the press.
+
+        `ready` also disables it while there is nothing for it to act on (audit 2026-12-10 F-021).
+        """
+        self._print_locked.append((element, during_trace, ready))
+        return element
+
+    def apply_print_locks(self) -> None:
+        tracing = self._frame_task is not None
+        busy = self._streaming or self._print_running or tracing
+        for element, during_trace, ready in self._print_locked:
+            # The CREATE strip stays live during a frame trace: the same button stops it, and PRINT ends a loop.
+            free = not busy or (tracing and not during_trace)
+            element.set_enabled(free and (ready is None or ready()))
+
+    def _refresh_print_banner(self, printing: bool) -> None:
+        if self.print_banner is None:
+            return
+        paused = None if printing or self._print_running else self.supervisor.paused_print()
+        if printing and self._controller_state.lower().startswith("hold"):
+            text = (
+                "EMERGENCY STOP: the plotter is holding mid-print. RESUME continues from where it stopped. "
+                "To abandon the print instead: SETUP \u2192 MACHINE \u2192 RESET / ABORT."
+            )
+            resume, cancel = "RESUME", False
+        elif paused is not None:
+            line = paused.get("done", paused.get("sent"))
+            total = paused.get("whole") or paused.get("total")
+            text = f"Print paused at line {line} of {total}: {paused.get('label', '')}"
+            resume, cancel = f"RESUME FROM LINE {line}", True
+        else:
+            self.print_banner.set_visibility(False)
+            return
+        self.print_banner_label.set_text(text)
+        self.print_banner_resume.set_text(resume)
+        self.print_banner_cancel.set_visibility(cancel)
+        self.print_banner.set_visibility(True)
+
+    async def banner_resume(self) -> None:
+        if self.supervisor.is_printing():  # holding mid-print: the stream is alive and waits for cycle start
+            self.resume_after_hold()
+            return
+        paused = self.supervisor.paused_print()
+        if paused is None:
+            self.refresh_status()
+            return
+        ui.notify(f"Resuming from line {paused.get('done', paused.get('sent'))}...", color="info")
+        await self._run_print(self.supervisor.resume_paused_print, self.settings)
+
+    def cancel_paused_print(self) -> None:
+        async def forget() -> None:
+            state = await self._blocking(self.supervisor.discard_paused_print)
+            ui.notify(state.message, color="warning")
+            self.refresh_status()
+
+        self.confirm_action(
+            "CANCEL PRINT",
+            "This forgets where the print stopped. It cannot be resumed afterwards; the paper keeps what is drawn.",
+            forget,
+        )
+
     def notify_refusal(self, message: str, *, error: bool = False) -> None:
         """A refused or failed print stays on screen until dismissed: a 5 s toast read as
         "DONE does nothing" on 2026-11-27, when the resume was refused for an Alarm."""
-        ui.notify(message, color="negative" if error else "warning", timeout=0, close_button="OK")
+        self._refusals.append(
+            ui.notification(message, color="negative" if error else "warning", timeout=0, close_button="OK")
+        )
 
     async def _pen_change_dialog(self) -> None:
         state = await self._blocking(self.supervisor.park_for_pen_change)
@@ -1598,10 +1762,10 @@ class GuiContext:
             self.notify_refusal(state.last_error or state.message, error=True)
             return
         paused = self.supervisor.paused_print()
-        where = f"The print resumes from line {paused['sent']}." if paused else "No paused print to resume."
+        where = f" The print resumes from line {paused.get('done', paused['sent'])}." if paused else ""
         with (
             ui.dialog().props("persistent") as dialog,
-            card("CHANGE PEN", f"Swap the pen and seat it on the plate, then press DONE. {where}"),
+            card("CHANGE PEN", f"Swap the pen and seat it on the plate, then press DONE.{where}"),
         ):
 
             async def done() -> None:
@@ -1618,36 +1782,45 @@ class GuiContext:
                 self.refresh_status()
 
             with toolbar():
-                safe_action_button("Pen up, don't resume", pen_up_only)
-                danger_action_button("DONE", done)
+                safe_action_button("Pen up, don't resume", pen_up_only).set_visibility(paused is not None)
+                primary_action_button("DONE", done)
         dialog.open()
 
     @_instrumented("emergency_stop")
     async def emergency_stop(self) -> None:
         state = await self._blocking(self.supervisor.emergency_stop_fluidnc)
-        ui.notify(state.message, color="negative")
+        if state.status == ComponentStatus.ERROR:
+            # The bare socket error ('[Errno 61] Connection refused') told nobody the machine may still be moving.
+            self.notify_refusal(
+                f"EMERGENCY STOP NOT SENT: the plotter is unreachable. Cut its power if it is moving. ({state.message})",
+                error=True,
+            )
+        else:
+            ui.notify(state.message, color="negative")
         self.refresh_status()
         self.refresh_logs()
 
     def resume_after_hold(self) -> None:
         self.confirm_action(
             "RESUME AFTER HOLD",
-            "This sends realtime cycle start ~. Confirm only if the machine is safe to resume.",
+            "The plotter continues from where it stopped. Confirm only when the bed is clear.",
             lambda: self.fluidnc_action("resume", self.supervisor.resume_fluidnc),
+            destructive=False,
         )
 
     def soft_reset(self) -> None:
         self.confirm_action(
             "SOFT RESET / ABORT",
-            "This sends Ctrl-X and disables print. Use only to abort/reset FluidNC.",
+            "Aborts whatever the plotter is doing and resets its controller. Work zero must be set again "
+            "before the next print.",
             lambda: self.fluidnc_action("soft reset", self.supervisor.soft_reset_fluidnc),
         )
 
     def restart_board(self) -> None:
         self.confirm_action(
             "RESTART BOARD",
-            "This sends $Bye and reboots FluidNC (about 10 seconds). Use when the board is stuck "
-            "in its fallback config (error:152). Homing is required afterwards.",
+            "Reboots the controller board (about 10 seconds). Use when it is stuck in its fallback "
+            "config (error:152). Home again afterwards.",
             lambda: self.fluidnc_action("restart board", self.supervisor.restart_fluidnc_board),
         )
 

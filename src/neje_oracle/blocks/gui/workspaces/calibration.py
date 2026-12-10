@@ -36,15 +36,16 @@ from ..context import GuiContext
 from ..ui import (
     Section,
     card,
-    danger_action_button,
     helper_text,
     micro_label,
     mini_metric,
     nudge_button,
     number_control,
+    number_field,
     primary_action_button,
     safe_action_button,
     select,
+    stop_button,
     toolbar,
 )
 
@@ -82,7 +83,7 @@ def build_sections(ctx: GuiContext) -> dict[str, Section]:
                 .classes("w-full tight-slider")
             )
             number = (
-                ui.number(value=value, min=min_value, max=max_value, step=step)
+                number_field(value=value, min=min_value, max=max_value, step=step)
                 .props("dense outlined")
                 .classes("w-full")
             )
@@ -786,7 +787,7 @@ def _build_material_row(ctx: GuiContext, on_change: Callable[[], None]) -> None:
             ui.notify(f"Deleted material '{current}'", color="positive")
 
         primary_action_button("SAVE MATERIAL", save_current)
-        danger_action_button(
+        stop_button(
             "DELETE",
             lambda: ctx.confirm_action(
                 "DELETE MATERIAL",
@@ -970,11 +971,14 @@ def _build_pen_profile_row(ctx: GuiContext) -> None:
             refresh_modified()
             ui.notify(f"Deleted pen profile '{current}'", color="positive")
 
-        primary_action_button("SAVE AS PROFILE", lambda: save_current())
+        # Enabled once there is a name to save under; it used to answer 'Name the profile before saving'.
+        primary_action_button("SAVE AS PROFILE", lambda: save_current()).bind_enabled_from(
+            name_input, "value", backward=lambda value: bool(str(value or "").strip())
+        )
         safe_action_button("RENAME", lambda: rename_current())
         # Behind a confirm: the numbers in a profile cost a printed sheet and a read-off to
         # find, and nothing else in the app holds a copy of them.
-        danger_action_button(
+        stop_button(
             "DELETE",
             lambda: ctx.confirm_action(
                 "DELETE PEN PROFILE",
