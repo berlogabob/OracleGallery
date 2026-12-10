@@ -11,6 +11,7 @@ Contract: join_with_budget(polylines, max_lifts, speck_mm=0.0, simplify_mm=0.0)
 """
 
 import copy
+import math
 import random
 import time
 
@@ -101,3 +102,37 @@ def test_flat_anisotropic_cloud_joins_fast():
     joined = join_with_budget(strokes, 10)
     assert time.monotonic() - start < 2.0
     assert len(joined) <= 11
+
+
+def _pen_up_travel(polylines, start=(0.0, 0.0)) -> float:  # type: ignore[no-untyped-def]
+    total, here = 0.0, start
+    for stroke in polylines:
+        total += math.dist(here, stroke[0])
+        here = stroke[-1]
+    return total
+
+
+def test_order_strokes_draws_the_nearest_stroke_next_and_flips_it() -> None:
+    """Generation order sent the pen across the sheet and back between neighbouring strokes."""
+    from nejedraw_common.pathops import order_strokes  # noqa: PLC0415
+
+    far, near_backwards, middle = [(100.0, 0.0), (110.0, 0.0)], [(5.0, 0.0), (1.0, 0.0)], [(50.0, 0.0), (60.0, 0.0)]
+    ordered = order_strokes([far, near_backwards, middle])
+
+    assert ordered == [[(1.0, 0.0), (5.0, 0.0)], middle, far]
+    assert _pen_up_travel(ordered) < _pen_up_travel([far, near_backwards, middle])
+
+
+def test_order_strokes_keeps_every_stroke_and_joins_touching_ones() -> None:
+    import random  # noqa: PLC0415
+
+    from nejedraw_common.pathops import order_strokes  # noqa: PLC0415
+
+    random.seed(3)
+    strokes = [[(random.uniform(0, 200), random.uniform(0, 200)) for _ in range(3)] for _ in range(500)]
+    ordered = order_strokes(strokes, merge_mm=0.0)
+    assert sorted(map(sorted, ordered)) == sorted(map(sorted, strokes))
+    assert _pen_up_travel(ordered) < _pen_up_travel(strokes) / 5
+
+    touching = order_strokes([[(0.0, 0.0), (10.0, 0.0)], [(10.05, 0.0), (20.0, 0.0)]])
+    assert touching == [[(0.0, 0.0), (10.0, 0.0), (20.0, 0.0)]]

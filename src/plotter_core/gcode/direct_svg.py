@@ -83,15 +83,16 @@ def build_svg_gcode(
     anchor_x, anchor_y = anchor_offset(settings, polylines)
     top_left = WORK_ZERO_ANCHORS.get(settings.work_zero_anchor, (0.0, 0.0)) == (0.0, 0.0)
     points = [point for polyline in polylines for point in polyline]
+    # The bound is the canvas (the machine's travel), not a paper size: where the drawing lands
+    # on the canvas is checked against work zero at print time (machine.travel_problem).
+    canvas_w, canvas_h = plotter_settings.machine_x_travel_mm, plotter_settings.machine_y_travel_mm
     if not top_left and points:
-        # Coordinates are relative to the pen here and may be negative, so only the size can be checked;
-        # the board's soft limits guard travel.
+        # Coordinates are relative to the anchor here and may be negative, so only the size can be checked.
         width = max(x for x, _ in points) - min(x for x, _ in points)
         height = max(y for _, y in points) - min(y for _, y in points)
-        if width > config.sheet_width_mm or height > config.sheet_height_mm:
+        if width > canvas_w or height > canvas_h:
             raise ValueError(
-                f"Drawing is {width:.1f}x{height:.1f}mm, larger than the configured sheet "
-                f"{config.sheet_width_mm:.1f}x{config.sheet_height_mm:.1f}mm"
+                f"Drawing is {width:.1f}x{height:.1f}mm, larger than the {canvas_w:.1f}x{canvas_h:.1f}mm canvas"
             )
     gcode = generate_absolute_svg_gcode(
         svg_path,
@@ -111,11 +112,8 @@ def build_svg_gcode(
         origin_x_mm=settings.direct_svg_origin_x_mm - anchor_x,
         origin_y_mm=settings.direct_svg_origin_y_mm - anchor_y,
         keep_non_negative=top_left,
-        # Bound against the operator's configured sheet, not the PlotterSettings default.
-        # These used to read resolved_plotter_settings, so a 200x200 sheet was validated
-        # against 250x440 and oversized art was accepted.
-        max_x_mm=config.sheet_width_mm if top_left else None,
-        max_y_mm=config.sheet_height_mm if top_left else None,
+        max_x_mm=canvas_w if top_left else None,
+        max_y_mm=canvas_h if top_left else None,
     )
     return gcode, effective_step
 

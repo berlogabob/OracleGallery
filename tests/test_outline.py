@@ -115,7 +115,9 @@ def test_the_frame_is_the_hull_of_the_print_and_the_pen_stays_up() -> None:
     assert moves[0] == moves[-2], "the frame closes on itself"
 
 
-def _drawn_points(settings: GuiSettings, svg: bytes) -> list[tuple[float, float]]:
+def _drawn_points(
+    settings: GuiSettings, svg: bytes, plotter_settings: PlotterSettings | None = None
+) -> list[tuple[float, float]]:
     import tempfile  # noqa: PLC0415
     from pathlib import Path  # noqa: PLC0415
 
@@ -124,7 +126,7 @@ def _drawn_points(settings: GuiSettings, svg: bytes) -> list[tuple[float, float]
     with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as handle:
         handle.write(svg)
     try:
-        gcode, _ = build_svg_gcode(Path(handle.name), settings, PlotterSettings())
+        gcode, _ = build_svg_gcode(Path(handle.name), settings, plotter_settings or PlotterSettings())
     finally:
         Path(handle.name).unlink()
     body = gcode.strip().splitlines()[:-1]  # the trailing home move is not the drawing
@@ -159,12 +161,12 @@ def test_the_chosen_anchor_of_the_drawing_lands_on_the_origin(anchor: str, fx: f
     assert (x0 + fx * (x1 - x0), y0 + fy * (y1 - y0)) == pytest.approx((25.0, 25.0), abs=0.01)
 
 
-def test_a_centered_drawing_larger_than_the_sheet_is_still_refused() -> None:
+def test_a_centered_drawing_larger_than_the_canvas_is_still_refused() -> None:
     settings = _settings()
     settings.work_zero_anchor = "middle_center"
-    settings.sheet_height_mm = 40.0  # the square is 50 mm tall
-    with pytest.raises(ValueError):
-        _drawn_points(settings, _SQUARE_WITH_INSIDE)
+    canvas = PlotterSettings(machine_x_travel_mm=255.0, machine_y_travel_mm=40.0)  # the square is 50 mm tall
+    with pytest.raises(ValueError, match="canvas"):
+        _drawn_points(settings, _SQUARE_WITH_INSIDE, canvas)
 
 
 def test_the_frame_follows_the_anchor() -> None:
