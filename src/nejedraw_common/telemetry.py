@@ -15,6 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .logging import rotate_if_large
+
 # One id per process: enough to group a gallery day's events into sessions.
 _SESSION = f"{os.getpid()}-{int(time.time())}"
 
@@ -38,7 +40,9 @@ def log_event(kind: str, **fields: Any) -> None:
         **fields,
     }
     try:
-        with _events_path().open("a", encoding="utf-8") as fh:
+        path = _events_path()
+        rotate_if_large(path)
+        with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(event, default=str) + "\n")
     except OSError:
         pass

@@ -632,7 +632,8 @@ def test_direct_svg_print_job_writes_svg_and_gcode(tmp_path: Path) -> None:
         svg_bytes=SIMPLE_SYMBOL.encode("utf-8"),
         original_name="label-test.svg",
         output_root=tmp_path / "uploaded_svg",
-        plotter_settings=PlotterSettings(),
+        # The fixture symbol spans 625mm; the bound is the canvas, so give it room.
+        plotter_settings=PlotterSettings(machine_x_travel_mm=800.0, machine_y_travel_mm=800.0),
     )
 
     assert job.sheet_id.startswith("testsvg_")
@@ -648,34 +649,39 @@ def test_direct_svg_print_job_writes_svg_and_gcode(tmp_path: Path) -> None:
     assert not list((tmp_path / "uploaded_svg").glob("metadata.json"))
 
 
-def test_direct_svg_bounds_use_operator_sheet_not_plotter_defaults(tmp_path: Path) -> None:
-    """Art larger than the operator's configured sheet must be rejected.
+def test_direct_svg_bounds_are_the_canvas_not_the_paper(tmp_path: Path) -> None:
+    """2026-12-09: a 150mm drawing was refused over a stale 300x300 paper size. The only
+    bound is the canvas -- the machine's travel -- whatever the paper fields say."""
+    from dataclasses import replace  # noqa: PLC0415
 
-    Regression: the bound was read from PlotterSettings' own sheet fields instead of the
-    operator's GuiSettings sheet, so a 200x200 sheet silently accepted art that drew 25mm
-    off the paper. PlotterSettings no longer carries geometry at all, which is what makes
-    that class of mismatch unrepresentable rather than merely fixed.
-    """
-    svg = (
-        "<svg xmlns='http://www.w3.org/2000/svg' width='200mm' height='200mm' viewBox='0 0 200 200'>"
-        "<path d='M0,0 H200 V200 H0 Z' stroke='black' fill='none'/>"
-        "</svg>"
-    )
-    settings = GuiSettings(
-        sheet_width_mm=200,
-        sheet_height_mm=200,
-        direct_svg_origin_x_mm=25,
-        direct_svg_origin_y_mm=25,
-    )
+    def svg(size: int) -> bytes:
+        return (
+            f"<svg xmlns='http://www.w3.org/2000/svg' width='{size}mm' height='{size}mm' viewBox='0 0 {size} {size}'>"
+            f"<path d='M0,0 H{size} V{size} H0 Z' stroke='black' fill='none'/></svg>"
+        ).encode()
 
-    with pytest.raises(ValueError, match="exceeds the configured sheet"):
+    canvas = replace(PlotterSettings(), machine_x_travel_mm=255.0, machine_y_travel_mm=440.0)
+    tiny_paper = GuiSettings(
+        sheet_width_mm=50, sheet_height_mm=50, direct_svg_origin_x_mm=25, direct_svg_origin_y_mm=25
+    )
+    create_direct_svg_print_job_from_gui(
+        tiny_paper, svg_bytes=svg(150), original_name="fits.svg", output_root=tmp_path / "a", plotter_settings=canvas
+    )
+    with pytest.raises(ValueError, match="width limit"):
         create_direct_svg_print_job_from_gui(
-            settings,
-            svg_bytes=svg.encode("utf-8"),
-            original_name="oversized.svg",
-            output_root=tmp_path / "uploaded_svg",
-            # Deliberately generous: this must NOT be what the bound is taken from.
-            plotter_settings=PlotterSettings(),
+            tiny_paper,
+            svg_bytes=svg(240),
+            original_name="wide.svg",
+            output_root=tmp_path / "b",
+            plotter_settings=canvas,
+        )
+    top_right = replace(tiny_paper, work_zero_anchor="top_right")
+    create_direct_svg_print_job_from_gui(
+        top_right, svg_bytes=svg(150), original_name="tr.svg", output_root=tmp_path / "c", plotter_settings=canvas
+    )
+    with pytest.raises(ValueError, match="canvas"):
+        create_direct_svg_print_job_from_gui(
+            top_right, svg_bytes=svg(300), original_name="big.svg", output_root=tmp_path / "d", plotter_settings=canvas
         )
 
 
@@ -1106,3 +1112,63 @@ def test_every_tab_gets_the_same_supervisor(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(context, "SupervisorService", Fake)
     assert context.shared_supervisor() is context.shared_supervisor()
     assert isinstance(context.shared_supervisor(), Fake)
+
+
+def test_canvas_map_draws_the_drawing_where_its_anchor_puts_it() -> None:
+    from neje_oracle.blocks.gui.support import canvas_map_svg
+
+    # 150 mm square, top-right anchor at X235: runs X85..235, inside the 255 canvas.
+    inside = canvas_map_svg((255, 440), (235, 0), None, drawing=(150, 150), anchor=(1.0, 0.0), width_px=255)
+    assert 'x="85.0" y="0.0" width="150.0"' in inside and "--accent" in inside and "--danger" not in inside
+    # Same drawing, top-left anchor at X120: runs to X270, off the canvas.
+    outside = canvas_map_svg((255, 440), (120, 0), None, drawing=(150, 150), anchor=(0.0, 0.0), width_px=255)
+    assert "--danger" in outside
+    assert "stroke-dasharray" not in canvas_map_svg((255, 440), None, None, drawing=(150, 150))
+
+
+def test_solve_cell_hands_a_refusal_back_as_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    from neje_oracle.blocks.imaging import sheet
+
+    def refuse(*_a: object, **_k: object) -> None:
+        raise ValueError("spacing too fine")
+
+    monkeypatch.setattr(sheet, "cell_art", refuse)
+    kwargs = {
+        "aspect": 1.0,
+        "target_ink_per_mm2": 1.0,
+        "detail_bounds": (1.0, 2.0),
+        "raster_pitch": False,
+        "min_cell_mm": 0.1,
+    }
+    assert sheet.solve_cell(b"", "hatch", 20.0, {}, match_ink=False, **kwargs) == "spacing too fine"
+
+
+def test_a_truncated_settings_file_starts_on_defaults_and_is_kept(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A crash mid-write left half a JSON file, and the GUI would not start."""
+    from neje_oracle.blocks.gui.settings_io import load_gui_settings, save_gui_settings  # noqa: PLC0415
+
+    monkeypatch.setattr("neje_oracle.blocks.gui.settings_io.append_log", lambda *a, **k: None)
+    path = tmp_path / "gui_settings.json"
+    path.write_text('{"draw_rate": 12', encoding="utf-8")
+
+    assert load_gui_settings(path).draw_rate == GuiSettings().draw_rate
+    assert (tmp_path / "gui_settings.corrupt.json").exists()
+
+    save_gui_settings(GuiSettings(), path)
+    assert json.loads(path.read_text(encoding="utf-8"))["draw_rate"] == GuiSettings().draw_rate
+    assert not path.with_suffix(".tmp").exists()
+
+
+def test_a_feed_of_zero_or_nan_is_put_back_to_its_default(tmp_path: Path) -> None:
+    """G1 F0 / Fnan is refused by the board mid-job."""
+    from neje_oracle.blocks.gui.settings_io import load_gui_settings  # noqa: PLC0415
+
+    path = tmp_path / "gui_settings.json"
+    path.write_text('{"draw_rate": 0, "travel_rate": NaN, "z_feed_mm_min": -5}', encoding="utf-8")
+    settings = load_gui_settings(path)
+    defaults = GuiSettings()
+    assert (settings.draw_rate, settings.travel_rate, settings.z_feed_mm_min) == (
+        defaults.draw_rate,
+        defaults.travel_rate,
+        defaults.z_feed_mm_min,
+    )

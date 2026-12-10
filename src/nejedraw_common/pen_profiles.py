@@ -14,10 +14,12 @@ Mirrors shared/symbols.py, the existing "named JSON map edited from the GUI" pat
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .config import _repo_root
+from .gui_settings import z_positions
 
 if TYPE_CHECKING:
     from .gui_settings import GuiSettings
@@ -34,37 +36,29 @@ PEN_PROFILE_FIELDS = (
     "pen_width_mm",
     "draw_rate",
     "travel_rate",
-    "z_down_mm",
-    "z_up_mm",
-    "z_fix_mm",
+    # The drawing depth as the servo pulse, which is what survives a save: z_down_mm is
+    # derived from the pulses (sync_z_from_pulses), so a profile carrying millimetres had
+    # its depth silently reset on the next save. Optional: a profile without it leaves the
+    # tuned depth alone. Older files' z_down_mm / z_up_mm / z_fix_mm are dropped on load --
+    # they were the placeholder -25 (the servo's end stop), never a measured depth.
+    "z_bottom_soft_us",
+    "z_load_us",  # where this pen sits in the holder for a pen change
     "z_feed_mm_min",
     "pen_down_dwell_ms",
 )
 
-# Fields whose value is a Z target: clamped to the servo's travel on load, because the
-# file is hand-editable and a past-travel target either trips the board's soft limit into
-# Alarm or stalls the servo against its stop. z_fix_mm is one of them -- the pen-fix
-# position sits about a millimetre off the mechanical end, with no room to spare.
-_Z_TARGET_FIELDS = ("z_down_mm", "z_fix_mm")
-_Z_TRAVEL_FLOOR_MM = -25.0
 
 # The shipped set, used until the operator saves their own, so the GUI always has
 # something to select. Deliberately conservative: slower and shallower than the machine can manage,
 # because an over-pressed nib is damaged and an over-fast one just skips.
 #
-# z_down_mm floor is -25.0: the servo's configured travel. "More pressure" via a deeper
-# command (the old -25.5/-26.0 values) is unreachable -- the board's soft limit rejects
-# the move into Alarm, or the servo stalls against its mechanical stop, and stall
-# current is the prime suspect for the ESP32 brownout panics. Real pressure tuning
-# belongs in the servo pulse-range calibration, not past-travel Z targets.
+# No drawing depth here: depth is per machine and paper until a pen is measured on the
+# calibration sheet and saved with SAVE AS PROFILE.
 STARTER_PROFILES: dict[str, dict[str, float]] = {
     "fineliner": {
         "pen_width_mm": 0.3,
         "draw_rate": 1800.0,
         "travel_rate": 5000.0,
-        "z_down_mm": -25.0,
-        "z_up_mm": 0.0,
-        "z_fix_mm": -25.0,
         "z_feed_mm_min": 1000.0,
         "pen_down_dwell_ms": 0.0,
     },
@@ -74,9 +68,6 @@ STARTER_PROFILES: dict[str, dict[str, float]] = {
         "pen_width_mm": 0.5,
         "draw_rate": 1400.0,
         "travel_rate": 5000.0,
-        "z_down_mm": -25.0,
-        "z_up_mm": 0.0,
-        "z_fix_mm": -25.0,
         "z_feed_mm_min": 800.0,
         "pen_down_dwell_ms": 120.0,
     },
@@ -85,9 +76,6 @@ STARTER_PROFILES: dict[str, dict[str, float]] = {
         "pen_width_mm": 0.4,
         "draw_rate": 2400.0,
         "travel_rate": 5000.0,
-        "z_down_mm": -25.0,
-        "z_up_mm": 0.0,
-        "z_fix_mm": -25.0,
         "z_feed_mm_min": 1200.0,
         "pen_down_dwell_ms": 60.0,
     },
@@ -98,9 +86,6 @@ STARTER_PROFILES: dict[str, dict[str, float]] = {
         "pen_width_mm": 0.8,
         "draw_rate": 2400.0,
         "travel_rate": 5000.0,
-        "z_down_mm": -25.0,
-        "z_up_mm": 0.0,
-        "z_fix_mm": -25.0,
         "z_feed_mm_min": 1200.0,
         "pen_down_dwell_ms": 0.0,
     },
@@ -119,14 +104,7 @@ def load_pen_profiles(path: Path | None = None) -> dict[str, dict[str, float]]:
             continue
         # Unknown keys are dropped rather than raising: the file is hand-editable, and a
         # stale key from a renamed field must not make every profile unloadable.
-        loaded = {field: float(values[field]) for field in PEN_PROFILE_FIELDS if field in values}
-        # The file is hand-editable, so a past-travel depth (see STARTER_PROFILES note)
-        # can come back: clamp every Z target to the servo's travel here, once, for every
-        # consumer.
-        for z_field in _Z_TARGET_FIELDS:
-            if z_field in loaded:
-                loaded[z_field] = min(0.0, max(_Z_TRAVEL_FLOOR_MM, loaded[z_field]))
-        profiles[str(name)] = loaded
+        profiles[str(name)] = {field: float(values[field]) for field in PEN_PROFILE_FIELDS if field in values}
     return profiles
 
 
@@ -159,9 +137,20 @@ def apply_pen_profile(
     if name not in available:
         known = ", ".join(sorted(available)) or "(none)"
         raise ValueError(f"unknown pen profile {name!r}; known profiles: {known}")
-    for field, value in available[name].items():
-        if field in PEN_PROFILE_FIELDS:
-            setattr(settings, field, float(value))
+    values = {field: value for field, value in available[name].items() if field in PEN_PROFILE_FIELDS}
+    # Refused, not clamped, like every other Z edit: a hand-edited depth past the bottom
+    # stop drives the pen into it.
+    if {"z_bottom_soft_us", "z_load_us"} & set(values):
+        current = z_positions(settings)
+        candidate = replace(
+            current,
+            bottom_soft_us=int(values.get("z_bottom_soft_us", current.bottom_soft_us)),
+            load_us=int(values.get("z_load_us", current.load_us)),
+        )
+        if problems := candidate.problems():
+            raise ValueError(f"pen profile {name!r} has unusable Z positions: {'; '.join(problems)}")
+    for field, value in values.items():
+        setattr(settings, field, int(value) if field.endswith("_us") else float(value))
     settings.pen_profile = name
 
 

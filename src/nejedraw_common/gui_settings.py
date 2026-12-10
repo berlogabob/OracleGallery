@@ -67,6 +67,8 @@ class GuiDefaults(TypedDict):
     pen_down_dwell_ms: float
     direct_svg_origin_x_mm: float
     direct_svg_origin_y_mm: float
+    sheet_x_mm: float
+    sheet_y_mm: float
     work_zero_anchor: str
     # image.py kept these in-module as "per-image choices, not machine calibration ...
     # promote them if operators ask for sticky values" — the operator has now asked. Only the
@@ -138,6 +140,8 @@ type NumericGuiDefaultKey = Literal[
     "pen_down_dwell_ms",
     "direct_svg_origin_x_mm",
     "direct_svg_origin_y_mm",
+    "sheet_x_mm",
+    "sheet_y_mm",
     "stream_interval_seconds",
     "image_width_mm",
     "image_height_mm",
@@ -235,6 +239,9 @@ GUI_DEFAULTS: GuiDefaults = {
     "pen_down_dwell_ms": 0.0,
     "direct_svg_origin_x_mm": 25.0,
     "direct_svg_origin_y_mm": 25.0,
+    # Paper top-left on the canvas (machine coordinates: homing corner = 0,0, X+ right, Y+ down).
+    "sheet_x_mm": 0.0,
+    "sheet_y_mm": 0.0,
     "work_zero_anchor": "top_left",
     # Mirrors of image.py's STATE / SHEET_STATE / MOTIF_STATE defaults, promoted per the note
     # there that they should move here once operators asked for sticky values.
@@ -339,6 +346,8 @@ class GuiSettings:
     pen_profile: str = ""
     direct_svg_origin_x_mm: float = GUI_DEFAULTS["direct_svg_origin_x_mm"]
     direct_svg_origin_y_mm: float = GUI_DEFAULTS["direct_svg_origin_y_mm"]
+    sheet_x_mm: float = GUI_DEFAULTS["sheet_x_mm"]
+    sheet_y_mm: float = GUI_DEFAULTS["sheet_y_mm"]
     work_zero_anchor: str = GUI_DEFAULTS["work_zero_anchor"]
     user_count: int = 1
     live_interval_seconds: float = 12.0
@@ -390,6 +399,8 @@ class GuiSettings:
     # a tighter default would clamp the solve back to its floor on an ordinary sheet.
     grid_time_budget_min: float = 180.0
     grid_labels: bool = True
+    # The grid sheet is a square this wide; 240 leaves room on the 255 mm canvas.
+    grid_width_mm: float = 240.0
     grid_cell_modes: list[str] = field(default_factory=list)
 
     def apply_system_mode(self) -> None:
