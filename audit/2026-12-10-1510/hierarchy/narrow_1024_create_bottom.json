@@ -1,0 +1,570 @@
+{
+ "attributes": {
+  "bounds": "[0,0][1024,768]",
+  "text": "",
+  "clickable": "false",
+  "kind": "root",
+  "title": "NejeDraw",
+  "page_scroll": {
+   "content_h": 1121,
+   "visible_h": 768
+  },
+  "scroll_panels": []
+ },
+ "children": [
+  {
+   "attributes": {
+    "bounds": "[0,-313][1024,505]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-card nicegui-card oracle-card compact-card",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[13,-13][343,21]",
+      "text": "\u2196",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(47,90,143)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 6.63,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[347,-13][677,21]",
+      "text": "\u2191",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[681,-13][1011,21]",
+      "text": "\u2197",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,25][343,59]",
+      "text": "\u2190",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[347,25][677,59]",
+      "text": "\u2022",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[681,25][1011,59]",
+      "text": "\u2192",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,63][343,97]",
+      "text": "\u2199",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[347,63][677,97]",
+      "text": "\u2193",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[681,63][1011,97]",
+      "text": "\u2198",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,103][1011,137]",
+      "text": "SET WORK ZERO",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(160,34,26)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 7.22,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,143][69,161]",
+      "text": "Not ready",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper path-label",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,167][193,494]",
+      "text": "",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "svg",
+      "cls": "",
+      "kind": "box"
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "attributes": {
+    "bounds": "[0,513][376,545]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-btn-group row no-wrap q-btn-group--unelevated",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[0,513][63,545]",
+      "text": "SKETCH",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(255,255,255)",
+      "bg": "rgb(47,90,143)",
+      "contrast": 7.05,
+      "radius": "3px 0px 0px 3px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[63,513][135,545]",
+      "text": "TEXTURE",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(255,255,255)",
+      "contrast": 16.71,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[135,513][187,545]",
+      "text": "IMAGE",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(255,255,255)",
+      "contrast": 16.71,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[187,513][230,545]",
+      "text": "TEXT",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(255,255,255)",
+      "contrast": 16.71,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[230,513][283,545]",
+      "text": "SHEET",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(255,255,255)",
+      "contrast": 16.71,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[283,513][324,545]",
+      "text": "GRID",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(255,255,255)",
+      "contrast": 16.71,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[324,513][376,545]",
+      "text": "MOTIF",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(255,255,255)",
+      "contrast": 16.71,
+      "radius": "0px 3px 3px 0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "attributes": {
+    "bounds": "[0,553][676,715]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "iframe",
+    "cls": "oracle-embed oracle-embed-fill",
+    "kind": "box"
+   },
+   "children": []
+  },
+  {
+   "attributes": {
+    "bounds": "[684,553][1024,715]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-card nicegui-card oracle-card compact-card",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[697,564][794,584]",
+      "text": "Send to plotter",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-card-title",
+      "kind": "text",
+      "fs": 13,
+      "fw": "700",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[697,590][934,608]",
+      "text": "Origin X/Y: 25.0 / 25.0 mm (set on SETUP)",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[697,614][1011,656]",
+      "text": "Stream to plotter (auto-print each captured frame)",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-toggle cursor-pointer no-outline row",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[697,664][809,704]",
+      "text": "Interval s",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "attributes": {
+    "bounds": "[0,731][113,765]",
+    "text": "TRACE FRAME",
+    "clickable": "true",
+    "enabled": "true",
+    "tag": "button",
+    "cls": "q-btn q-btn-item non-selectable no-outline",
+    "kind": "leaf",
+    "fs": 14,
+    "fw": "500",
+    "color": "rgb(68,72,77)",
+    "bg": "rgb(247,248,250)",
+    "contrast": 8.67,
+    "radius": "6px",
+    "title": "",
+    "aria": ""
+   },
+   "children": []
+  },
+  {
+   "attributes": {
+    "bounds": "[121,728][198,768]",
+    "text": "LOOP",
+    "clickable": "true",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-checkbox cursor-pointer no-outline row",
+    "kind": "leaf",
+    "fs": 14,
+    "fw": "400",
+    "color": "rgb(28,30,33)",
+    "bg": "rgb(255,255,255)",
+    "contrast": 16.71,
+    "radius": "0px",
+    "title": "",
+    "aria": ""
+   },
+   "children": []
+  },
+  {
+   "attributes": {
+    "bounds": "[206,732][321,764]",
+    "text": "PRINT SKETCH",
+    "clickable": "true",
+    "enabled": "true",
+    "tag": "button",
+    "cls": "q-btn q-btn-item non-selectable no-outline",
+    "kind": "leaf",
+    "fs": 14,
+    "fw": "500",
+    "color": "rgb(247,248,250)",
+    "bg": "rgb(47,90,143)",
+    "contrast": 6.63,
+    "radius": "6px",
+    "title": "",
+    "aria": ""
+   },
+   "children": []
+  }
+ ]
+}
