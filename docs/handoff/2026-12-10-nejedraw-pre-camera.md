@@ -1,7 +1,7 @@
 # Handoff 2026-12-10: pre-camera phase done, 924 tests green
 
 State: branch `trace-frame-and-zero-origin`, commits 6b6c722..6d885b8 (not merged to main).
-neje-draw runs on :8788 with all fixes live (restarted 2026-12-10 ~05:00, nothing printing).
+neje-draw stopped at session end (2026-12-10 ~05:20, plotter paused); start with `uv run neje-draw` on :8788.
 Status table: `reports/2026-12-09_NEJEDRAW_GAPS_FIXES_ROADMAP.md` (Part 1 status block).
 
 ## Open, in order
