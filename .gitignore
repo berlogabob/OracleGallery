@@ -65,3 +65,7 @@ archive/conversations/
 archive/Grok-*.json
 /20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.txt
 graphify-out/cache/
+
+# Runtime event log, written by the app on every action
+logs/operator_events.jsonl
+logs/operator_events.jsonl.1
