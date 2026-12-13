@@ -663,7 +663,7 @@ def build_sections(
                         step=5,
                         on_change=lambda e: set_size("width_mm", e.value),
                     )
-                    .props("dense outlined")
+                    .props(f"dense outlined {oracle.TYPING_PAUSE}")
                     .classes("w-28")
                 )
                 ctx.fields["image_height_mm"] = (
@@ -674,7 +674,7 @@ def build_sections(
                         step=5,
                         on_change=lambda e: set_size("height_mm", e.value),
                     )
-                    .props("dense outlined")
+                    .props(f"dense outlined {oracle.TYPING_PAUSE}")
                     .classes("w-28")
                 )
 
