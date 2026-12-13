@@ -20,6 +20,7 @@ from nejedraw_common.models import (
     SystemMode,
 )
 from nejedraw_common.store import OracleRuntimeStore, PlotterStore
+from plotter_core.machine import live_pen_up
 
 
 class EmptyRemote:
@@ -81,9 +82,10 @@ class DryTransport:
         self.commands.extend(commands)
         return FluidNCCommandResult(ok=True, command=" ; ".join(commands), response_lines=["ok"] * len(commands))
 
-    def send(self, *, gcode: str, sheet_id: str, dry_run=None, progress_callback=None, should_stop=None):
+    def send(self, *, gcode: str, sheet_id: str, dry_run=None, progress_callback=None, should_stop=None, rewrite=None):
         path = self.settings.spool_root / f"{sheet_id}.gcode"
         path.write_text(gcode, encoding="utf-8")
+        self.rewrite = rewrite
         if progress_callback:
             total = len(gcode.splitlines())
             progress_callback(total, total)
@@ -985,6 +987,13 @@ def test_travel_problem_places_the_drawing_by_its_anchor_on_the_canvas() -> None
     top_left = "G0 X0 Y0\nG1 X150 Y150\n"
     problem = travel_problem(top_left, (120.0, 0.0, 0.0), 255.0, 440.0)
     assert problem is not None and "X would run 0.0..150.0 from work zero X120.0" in problem
+    # 2026-12-10: a 226 mm grid, top-centre at X105. The numbers alone got PRINT pressed again.
+    grid = "G0 X-113.2 Y0\nG1 X113.2 Y200\n"
+    problem = travel_problem(grid, (105.0, 0.0, 0.0), 255.0, 440.0)
+    assert problem is not None and "it fits with work zero between X113.2 and X141.8" in problem
+    assert travel_problem(grid, (113.2, 0.0, 0.0), 255.0, 440.0) is None, "the range it names does fit"
+    too_wide = travel_problem("G0 X0 Y0\nG1 X300 Y10\n", (0.0, 0.0, 0.0), 255.0, 440.0)
+    assert too_wide is not None and "it is 300.0 mm, more than the machine's 255.0" in too_wide
 
 
 def test_resume_gcode_returns_to_the_stop_with_the_pen_and_feed_it_had() -> None:
@@ -1300,3 +1309,60 @@ def test_cancel_print_forgets_the_resume_point(tmp_path: Path) -> None:
 
     assert supervisor.paused_print() is None
     assert state.message == "Paused print cancelled"
+
+
+_LIFTING = """G21
+G90
+G0 Z0.000
+G0 X1.000 Y1.000
+G1 Z-12.500 F1500.00
+G1 X5.000 Y1.000
+G0 Z0.000
+G0 X0 Y0
+"""
+
+
+def test_live_pen_up_follows_the_height_as_each_lift_is_sent() -> None:
+    """Lifts are about half of the plot time, and their height was fixed in the file: finding the
+    lowest one that clears the paper cost a whole drawing per try."""
+    height: dict[str, float | None] = {"mm": 0.0}
+    rewrite = live_pen_up(_LIFTING, lambda: height["mm"])
+    assert rewrite is not None
+
+    assert rewrite("G0 Z0.000") == "G0 Z0.000"
+    height["mm"] = -3.7
+    assert rewrite("G0 Z0.000") == "G0 Z-3.700"
+    # Only the lift: the stroke's own depth and feed, and every XY move, go out as written.
+    assert rewrite("G1 Z-12.500 F1500.00") == "G1 Z-12.500 F1500.00"
+    assert rewrite("G0 X1.000 Y1.000") == "G0 X1.000 Y1.000"
+    # A resumed print opens with a lift at the height set by then; the file's own lift is still
+    # the common one and still follows.
+    resumed = live_pen_up("G0 Z-3.700\n" + _LIFTING, lambda: -5.0)
+    assert resumed is not None and resumed("G0 Z0.000") == "G0 Z-5.000"
+
+
+def test_live_pen_up_never_writes_a_lift_that_is_not_one() -> None:
+    for height in (-12.5, -20.0, 1.0, None):  # at the paper, through it, above the axis, nothing streaming
+        rewrite = live_pen_up(_LIFTING, lambda height=height: height)
+        assert rewrite is not None and rewrite("G0 Z0.000") == "G0 Z0.000", height
+    assert live_pen_up("G21\nM3 S1000\nG1 X5 Y5 F1000\nM5\n", lambda: -3.0) is None, "an M3/M5 pen has no height"
+
+
+def test_a_drawing_streams_with_the_live_lift_and_a_calibration_sheet_does_not(tmp_path: Path) -> None:
+    supervisor, transport = _supervisor_with_transport(tmp_path, DryTransport)
+    supervisor.runtime_store.save_plotter_readiness(
+        PlotterReadinessState(work_zero_set=True, plotter_ready=True, message="ready")
+    )
+    settings = GuiSettings(system_mode=SystemMode.TEST.value, sheet_width_mm=200, sheet_height_mm=120)
+    svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M10,10 L90,90' stroke='black' fill='none'/></svg>"
+
+    state = supervisor.print_uploaded_svg(settings, svg_bytes=svg.encode("utf-8"), original_name="lift.svg")
+
+    assert state.status == ComponentStatus.STOPPED
+    assert transport.rewrite is not None, "a drawing's lifts follow the setting"
+    assert supervisor.pen_up_mm is None, "nothing is streaming any more: the lift buttons go quiet"
+
+    sheet = tmp_path / "ladder.gcode"
+    sheet.write_text(_LIFTING, encoding="utf-8")
+    supervisor.print_gcode_file(sheet, label="ladder", gui_settings=settings, preflight=False)
+    assert transport.rewrite is None, "a calibration sheet varies its Z on purpose"

@@ -337,6 +337,29 @@ def test_send_fails_when_a_hold_after_final_ack_ends_in_alarm(tmp_path: Path) ->
             transport.send(gcode="G1 X1\n", sheet_id="sheet", dry_run=False)
 
 
+def test_send_rewrites_each_line_as_it_goes_out(tmp_path: Path) -> None:
+    """How a setting changed during a print reaches the lines still to go: read at send time."""
+    lift = {"mm": -1.0}
+
+    def rewrite(line: str) -> str:
+        if line != "G0 Z0.000":
+            return line
+        lift["mm"] -= 1.0
+        return f"G0 Z{lift['mm']:.3f}"
+
+    for streaming in ("char_count", "ok_wait"):
+        lift["mm"] = -1.0
+        with FakeFluidNCServer() as server:
+            FluidNCTransport(_settings(tmp_path, server, streaming=streaming)).send(
+                gcode="G0 Z0.000\nG1 X1\nG0 Z0.000\nG1 X2\n",
+                sheet_id=f"lift_{streaming}",
+                dry_run=False,
+                rewrite=rewrite,
+            )
+        sent = [command for command in server.commands if command.startswith("G")]  # not the stream's own $G
+        assert sent == ["G0 Z-2.000", "G1 X1", "G0 Z-3.000", "G1 X2"], streaming
+
+
 def test_send_fails_on_fluidnc_error(tmp_path: Path) -> None:
     with FakeFluidNCServer(error_command="G1 X1") as server:
         transport = FluidNCTransport(_settings(tmp_path, server))

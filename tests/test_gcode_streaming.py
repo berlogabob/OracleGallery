@@ -80,7 +80,7 @@ def test_a_sheet_reports_progress_and_a_shrinking_estimate(tmp_path: Path) -> No
     started: list[str] = []
     real_send = transport.send
 
-    def send(*, gcode: str, sheet_id: str, dry_run=None, progress_callback=None, should_stop=None):  # type: ignore[no-untyped-def]
+    def send(*, gcode: str, sheet_id: str, dry_run=None, progress_callback=None, should_stop=None, rewrite=None):  # type: ignore[no-untyped-def]
         def spy(sent: int, total: int) -> None:
             if progress_callback:
                 progress_callback(sent, total)
