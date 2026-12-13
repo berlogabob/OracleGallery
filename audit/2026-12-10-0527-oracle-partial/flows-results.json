@@ -1,0 +1,63 @@
+{
+ "runner": "maestro 2.6.1 --platform web --headless (1024x625), one fresh sandbox per flow",
+ "flows": [
+  {
+   "name": "navigate_workspaces",
+   "file": ".maestro/audit_crawl.yaml",
+   "passed": true,
+   "duration_s": 65,
+   "steps": 18,
+   "errors": []
+  },
+  {
+   "name": "first_launch_to_first_print",
+   "file": ".maestro/flow_first_print.yaml",
+   "passed": null,
+   "duration_s": null,
+   "steps": null,
+   "errors": [
+    "NOT RUN TO COMPLETION: authored, then edited (settle waits, guarded re-taps) and never rerun; earlier attempts failed on Maestro tap timing or crashed when the disk filled. Not an app verdict."
+   ]
+  },
+  {
+   "name": "blocked_print_then_recover",
+   "file": ".maestro/flow_blocked_print_recovery.yaml",
+   "passed": null,
+   "duration_s": null,
+   "steps": null,
+   "errors": [
+    "NOT RUN TO COMPLETION: authored, then edited (settle waits, guarded re-taps) and never rerun; earlier attempts failed on Maestro tap timing or crashed when the disk filled. Not an app verdict."
+   ]
+  },
+  {
+   "name": "change_sheet_width_and_reload",
+   "file": ".maestro/flow_settings_persist.yaml",
+   "passed": null,
+   "duration_s": null,
+   "steps": null,
+   "errors": [
+    "NOT RUN TO COMPLETION: authored, then edited (settle waits, guarded re-taps) and never rerun; earlier attempts failed on Maestro tap timing or crashed when the disk filled. Not an app verdict."
+   ]
+  },
+  {
+   "name": "emergency_stop_then_resume",
+   "file": ".maestro/flow_emergency_stop_recovery.yaml",
+   "passed": null,
+   "duration_s": null,
+   "steps": null,
+   "errors": [
+    "NOT RUN TO COMPLETION: authored, then edited (settle waits, guarded re-taps) and never rerun; earlier attempts failed on Maestro tap timing or crashed when the disk filled. Not an app verdict."
+   ]
+  },
+  {
+   "name": "delete_motif_asks_first",
+   "file": ".maestro/flow_delete_confirmation.yaml",
+   "passed": null,
+   "duration_s": null,
+   "steps": null,
+   "errors": [
+    "NOT RUN TO COMPLETION: authored, then edited (settle waits, guarded re-taps) and never rerun; earlier attempts failed on Maestro tap timing or crashed when the disk filled. Not an app verdict."
+   ]
+  }
+ ]
+}

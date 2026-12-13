@@ -1,0 +1,2161 @@
+[
+ {
+  "name": "cold_start",
+  "how": "page as first rendered after load (fresh install, fake board Idle)",
+  "files": [
+   "cold_start"
+  ]
+ },
+ {
+  "name": "setup",
+  "how": "top bar tab SETUP",
+  "files": [
+   "setup",
+   "setup__scroll1"
+  ]
+ },
+ {
+  "name": "setup_machine",
+  "how": "SETUP -> segment MACHINE",
+  "files": [
+   "setup_machine"
+  ]
+ },
+ {
+  "name": "setup_pen",
+  "how": "SETUP -> segment PEN",
+  "files": [
+   "setup_pen",
+   "setup_pen__scroll1"
+  ]
+ },
+ {
+  "name": "setup_sheet",
+  "how": "SETUP -> segment SHEET",
+  "files": [
+   "setup_sheet"
+  ]
+ },
+ {
+  "name": "setup_verify",
+  "how": "SETUP -> segment VERIFY",
+  "files": [
+   "setup_verify",
+   "setup_verify__scroll1"
+  ]
+ },
+ {
+  "name": "setup_history",
+  "how": "SETUP -> segment HISTORY",
+  "files": [
+   "setup_history"
+  ]
+ },
+ {
+  "name": "setup_advanced",
+  "how": "SETUP -> segment ADVANCED",
+  "files": [
+   "setup_advanced",
+   "setup_advanced__scroll1"
+  ]
+ },
+ {
+  "name": "create",
+  "how": "top bar tab CREATE",
+  "files": [
+   "create"
+  ]
+ },
+ {
+  "name": "create_sketch",
+  "how": "CREATE -> segment SKETCH",
+  "files": [
+   "create_sketch"
+  ]
+ },
+ {
+  "name": "create_texture",
+  "how": "CREATE -> segment TEXTURE",
+  "files": [
+   "create_texture"
+  ]
+ },
+ {
+  "name": "create_image",
+  "how": "CREATE -> segment IMAGE",
+  "files": [
+   "create_image",
+   "create_image__scroll1"
+  ]
+ },
+ {
+  "name": "create_text",
+  "how": "CREATE -> segment TEXT",
+  "files": [
+   "create_text"
+  ]
+ },
+ {
+  "name": "create_sheet",
+  "how": "CREATE -> segment SHEET",
+  "files": [
+   "create_sheet"
+  ]
+ },
+ {
+  "name": "create_grid",
+  "how": "CREATE -> segment GRID",
+  "files": [
+   "create_grid",
+   "create_grid__scroll1"
+  ]
+ },
+ {
+  "name": "create_motif",
+  "how": "CREATE -> segment MOTIF",
+  "files": [
+   "create_motif",
+   "create_motif__scroll1"
+  ]
+ },
+ {
+  "name": "print",
+  "how": "top bar tab PRINT",
+  "files": [
+   "print",
+   "print__scroll1"
+  ]
+ },
+ {
+  "name": "loading_350ms",
+  "how": "page reload, 0.35 s after navigation (loading state)",
+  "files": [
+   "loading_350ms"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "loading_1200ms",
+  "how": "page reload, 1.2 s after navigation (loading state)",
+  "files": [
+   "loading_1200ms"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Idle, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "print_legend_dialog",
+  "how": "PRINT -> tap LEGEND",
+  "files": [
+   "print_legend_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "Reading the sheet outer ring: real/user cell double ring: filler/local cell gray: next in line Real Mac mini dot: bottom right Test MacBook dot: top right Test Mac mini dot: top left Filler MacBook do"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_font_menu",
+  "how": "CREATE -> TEXT -> open Font dropdown",
+  "files": [
+   "create_text_font_menu"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [
+    "zzBVFNTL zzBVFONT zzCDM_NC zzCIBT____ zzCIMPLEX zzCOBT____ zzCdm zzDIM zzDIN zzDINS zzFIN zzGENISO zzHAND zzHELV zzISO zzISOEQ zzISOS zzITENCIL zzKXT zzLANDLET zzMICRO zzROMANS8 zzSTENCIL zzTICRO zzUN"
+   ],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_pen_profile_menu",
+  "how": "SETUP -> PEN -> open Fitted pen dropdown",
+  "files": [
+   "setup_pen_profile_menu"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [
+    "ballpoint fineliner gel go textile"
+   ],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "tooltip_emergency_stop",
+  "how": "hover EMERGENCY STOP in the top bar (tooltip)",
+  "files": [
+   "tooltip_emergency_stop"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [
+    "Halts all motion NOW (software feed hold). Recover via SETUP \u2192 MACHINE."
+   ],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "tooltip_change_pen",
+  "how": "hover CHANGE PEN in the top bar (tooltip)",
+  "files": [
+   "tooltip_change_pen"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [
+    "Pauses at the current line, parks at the homing corner at pen-load height, resumes after DONE."
+   ],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "keyboard_focus_tab4",
+  "how": "SETUP -> MACHINE, Tab pressed 4 times (focus visibility)",
+  "files": [
+   "keyboard_focus_tab4"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_advanced_diagnostics",
+  "how": "SETUP -> ADVANCED -> expand Diagnostics",
+  "files": [
+   "setup_advanced_diagnostics"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_advanced_diagnostics_full",
+  "how": "SETUP -> ADVANCED with Diagnostics expanded (scrolled frames)",
+  "files": [
+   "setup_advanced_diagnostics_full",
+   "setup_advanced_diagnostics_full__scroll1",
+   "setup_advanced_diagnostics_full__scroll2"
+  ]
+ },
+ {
+  "name": "create_text_print_blocked_firebase",
+  "how": "CREATE -> TEXT -> PRINT TEXT on a fresh install (Require Firebase ON, Firebase not configured)",
+  "files": [
+   "create_text_print_blocked_firebase"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "Resolve system check before PRINT SVG: firebase config: Firebase credentials/project/bucket are not fully configured OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "print_start_system_no_firebase",
+  "how": "PRINT -> START SYSTEM with Require Firebase ON and Firebase not configured",
+  "files": [
+   "print_start_system_no_firebase"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking plotter before START PRINT...",
+    "Cannot start: Firebase credentials/project/bucket are not fully configured"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "topbar_require_firebase_off",
+  "how": "top bar -> Require Firebase switch OFF",
+  "files": [
+   "topbar_require_firebase_off"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Run profile: Firebase not required (local-only)."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_print_blocked_zero",
+  "how": "CREATE -> TEXT -> PRINT TEXT with work zero unset",
+  "files": [
+   "create_text_print_blocked_zero"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "Set work zero before PRINT SVG OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_trace_frame_blocked",
+  "how": "CREATE -> TEXT -> TRACE FRAME with work zero unset",
+  "files": [
+   "create_text_trace_frame_blocked"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Tracing the frame, pen up...",
+    "Set work zero before PRINT SHEET"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_invalid_height",
+  "how": "CREATE -> TEXT -> Cap height mm = -5 (bad input)",
+  "files": [
+   "create_text_invalid_height"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_nonnumeric_height",
+  "how": "CREATE -> TEXT -> Cap height mm = abc (bad input)",
+  "files": [
+   "create_text_nonnumeric_height"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_empty",
+  "how": "CREATE -> TEXT -> Text cleared, REFRESH PREVIEW (empty input)",
+  "files": [
+   "create_text_empty"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_edited",
+  "how": "CREATE -> TEXT -> long text entered, REFRESH PREVIEW",
+  "files": [
+   "create_text_edited"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_image_print_no_image",
+  "how": "CREATE -> IMAGE -> PRINT IMAGE with no image loaded",
+  "files": [
+   "create_image_print_no_image"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Nothing to print yet."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_grid_print_no_image",
+  "how": "CREATE -> GRID -> PRINT GRID with no image loaded",
+  "files": [
+   "create_grid_print_no_image"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Nothing to print yet. 2"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_motif_save_no_picture",
+  "how": "CREATE -> MOTIF -> SAVE TO BANK with no picture",
+  "files": [
+   "create_motif_save_no_picture"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Nothing to save \u2014 check the preview first"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_motif_delete_dialog",
+  "how": "CREATE -> MOTIF -> DELETE (destructive confirmation; cancelled)",
+  "files": [
+   "create_motif_delete_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "DELETE MOTIF Moves 'arrowhead' out of the bank into assets/patterns/.removed/, where it can be dragged back. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_sheet_print_empty",
+  "how": "CREATE -> SHEET -> PRINT SHEET with no folder",
+  "files": [
+   "create_sheet_print_empty"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Nothing to print yet."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_texture_print",
+  "how": "CREATE -> TEXTURE -> REFRESH PREVIEW",
+  "files": [
+   "create_texture_print"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_verify_svg_print_no_file",
+  "how": "SETUP -> VERIFY -> START SVG PRINT with no SVG",
+  "files": [
+   "setup_verify_svg_print_no_file"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Choose an SVG file first"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_verify_generate_gcode",
+  "how": "SETUP -> VERIFY -> GENERATE G-CODE",
+  "files": [
+   "setup_verify_generate_gcode"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "gui_sheet_20261210_054409.gcode written to the spool. Press START TEST PRINT to plot it."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "pen_save_profile_empty_name",
+  "how": "SETUP -> PEN -> SAVE AS PROFILE with empty name",
+  "files": [
+   "pen_save_profile_empty_name"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Name the profile before saving"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_image_loaded_uploading",
+  "how": "CREATE -> IMAGE -> upload a PNG (1.2 s after choosing the file)",
+  "files": [
+   "create_image_loaded_uploading"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Name the profile before saving"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_image_loaded",
+  "how": "CREATE -> IMAGE -> upload a PNG (10 s later)",
+  "files": [
+   "create_image_loaded",
+   "create_image_loaded__scroll1"
+  ]
+ },
+ {
+  "name": "setup_verify_svg_loaded_uploading",
+  "how": "SETUP -> VERIFY -> upload an SVG (1.2 s after choosing the file)",
+  "files": [
+   "setup_verify_svg_loaded_uploading"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Selected SVG: 20260420_195415_plotter.svg"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_verify_svg_loaded",
+  "how": "SETUP -> VERIFY -> upload an SVG (10 s later)",
+  "files": [
+   "setup_verify_svg_loaded",
+   "setup_verify_svg_loaded__scroll1"
+  ]
+ },
+ {
+  "name": "setup_pen_draw_feed_changed",
+  "how": "SETUP -> PEN -> Draw mm/min = 1234",
+  "files": [
+   "setup_pen_draw_feed_changed"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_pen_after_reload",
+  "how": "page reloaded, SETUP -> PEN (does Draw mm/min = 1234 persist?)",
+  "files": [
+   "setup_pen_after_reload"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "narrow_1024_setup",
+  "how": "viewport 1024x768, tab SETUP",
+  "files": [
+   "narrow_1024_setup"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "narrow_1024_create",
+  "how": "viewport 1024x768, tab CREATE",
+  "files": [
+   "narrow_1024_create"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "narrow_1024_print",
+  "how": "viewport 1024x768, tab PRINT",
+  "files": [
+   "narrow_1024_print"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "narrow_768_setup",
+  "how": "viewport 768x1024, tab SETUP",
+  "files": [
+   "narrow_768_setup"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "narrow_768_create",
+  "how": "viewport 768x1024, tab CREATE",
+  "files": [
+   "narrow_768_create"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "narrow_768_print",
+  "how": "viewport 768x1024, tab PRINT",
+  "files": [
+   "narrow_768_print"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "sketch_page",
+  "how": "the page embedded in CREATE -> SKETCH, opened directly (/generative/index.html)",
+  "files": [
+   "sketch_page"
+  ]
+ },
+ {
+  "name": "rail_jog_xplus",
+  "how": "machine rail -> X+ (jog 1 mm)",
+  "files": [
+   "rail_jog_xplus"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending jog X...",
+    "Jogged X +1mm"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "rail_home_all",
+  "how": "machine rail -> HOME ALL",
+  "files": [
+   "rail_home_all"
+  ],
+  "state": {
+   "dialog": [
+    "HOME ALL The plotter will run FluidNC homing command $H. Use this when FluidNC rejects single-axis homing. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "rail_pen_down",
+  "how": "machine rail -> PEN DOWN",
+  "files": [
+   "rail_pen_down"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending pen down...",
+    "Pen down"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "rail_set_work_zero_dialog",
+  "how": "machine rail -> SET WORK ZERO (confirmation)",
+  "files": [
+   "rail_set_work_zero_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "SET WORK ZERO Current XY becomes G54 X0 Y0. Z is not zeroed; Z moves use absolute configured values. Use after placing the tool at the upper-left origin. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "rail_work_zero_set",
+  "how": "SET WORK ZERO -> CONFIRM",
+  "files": [
+   "rail_work_zero_set"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending set work zero...",
+    "Work zero set",
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Run, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_ready",
+  "how": "CREATE -> TEXT with work zero set (ready to print)",
+  "files": [
+   "create_text_ready",
+   "create_text_ready__scroll1"
+  ]
+ },
+ {
+  "name": "printing_start_1s",
+  "how": "CREATE -> TEXT -> PRINT TEXT, 1 s in",
+  "files": [
+   "printing_start_1s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_running_5s",
+  "how": "same print, ~5 s in",
+  "files": [
+   "printing_running_5s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "print_tab_while_printing",
+  "how": "top bar PRINT tab while the text print runs",
+  "files": [
+   "print_tab_while_printing"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_machine_after_print",
+  "how": "SETUP -> MACHINE just after the first text print finished",
+  "files": [
+   "setup_machine_after_print"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Uploaded SVG printed: TEXT ZZBVFNTL"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_connect_after_print",
+  "how": "SETUP -> MACHINE -> CONNECT just after the first text print finished",
+  "files": [
+   "machine_connect_after_print"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Uploaded SVG printed: TEXT ZZBVFNTL",
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Idle, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "idle_change_pen_dialog",
+  "how": "top bar -> CHANGE PEN with no print running (the first print had already finished)",
+  "files": [
+   "idle_change_pen_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "CHANGE PEN Swap the pen and seat it on the plate, then press DONE. No paused print to resume. PEN UP, DON'T RESUME DONE"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "idle_change_pen_8s",
+  "how": "same CHANGE PEN dialog 8 s later",
+  "files": [
+   "idle_change_pen_8s"
+  ],
+  "state": {
+   "dialog": [
+    "CHANGE PEN Swap the pen and seat it on the plate, then press DONE. No paused print to resume. PEN UP, DON'T RESUME DONE"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "idle_change_pen_done",
+  "how": "CHANGE PEN dialog -> DONE with no print running",
+  "files": [
+   "idle_change_pen_done"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "idle_stop_print_1s",
+  "how": "top bar -> STOP PRINT with no print running (1.5 s)",
+  "files": [
+   "idle_stop_print_1s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Stop requested; draining the last moves, then pen up"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "idle_stop_print_8s",
+  "how": "8 s after STOP PRINT with no print running",
+  "files": [
+   "idle_stop_print_8s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_after_print",
+  "how": "CREATE -> TEXT after a finished print",
+  "files": [
+   "create_text_after_print",
+   "create_text_after_print__scroll1"
+  ]
+ },
+ {
+  "name": "setup_history_after_print",
+  "how": "SETUP -> HISTORY -> REFRESH after a print",
+  "files": [
+   "setup_history_after_print",
+   "setup_history_after_print__scroll1"
+  ]
+ },
+ {
+  "name": "print_after_text_print",
+  "how": "PRINT after zero set and one print",
+  "files": [
+   "print_after_text_print",
+   "print_after_text_print__scroll1"
+  ]
+ },
+ {
+  "name": "print2_running",
+  "how": "second text print, 5 s in",
+  "files": [
+   "print2_running"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "estop_during_print_1s",
+  "how": "top bar -> EMERGENCY STOP during the print (1.5 s)",
+  "files": [
+   "estop_during_print_1s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "Emergency stop/feed hold sent"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "estop_state_6s",
+  "how": "6 s after EMERGENCY STOP",
+  "files": [
+   "estop_state_6s"
+  ],
+  "state": {
+   "dialog": [
+    "PRINT FAILED FluidNC entered Hold while waiting for motion to complete after streaming testsvg_20261210_054748: <Hold:0|MPos:1.000,2.000,3.000|FS:0,0|Ov:100,100,100>. Resume from line 85? NOT NOW RESU"
+   ],
+   "notify": [
+    "Emergency stop/feed hold sent"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "estop_then_setup_machine",
+  "how": "SETUP -> MACHINE after EMERGENCY STOP (recovery path)",
+  "files": [
+   "estop_then_setup_machine",
+   "estop_then_setup_machine__scroll1"
+  ]
+ },
+ {
+  "name": "estop_resume_dialog",
+  "how": "SETUP -> MACHINE -> RESUME (confirmation)",
+  "files": [
+   "estop_resume_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "PRINT FAILED FluidNC entered Hold while waiting for motion to complete after streaming testsvg_20261210_054748: <Hold:0|MPos:1.000,2.000,3.000|FS:0,0|Ov:100,100,100>. Resume from line 85? NOT NOW RESU",
+    "RESUME AFTER HOLD This sends realtime cycle start ~. Confirm only if the machine is safe to resume. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "estop_after_resume",
+  "how": "RESUME -> CONFIRM",
+  "files": [
+   "estop_after_resume"
+  ],
+  "state": {
+   "dialog": [
+    "PRINT FAILED FluidNC entered Hold while waiting for motion to complete after streaming testsvg_20261210_054748: <Hold:0|MPos:1.000,2.000,3.000|FS:0,0|Ov:100,100,100>. Resume from line 85? NOT NOW RESU"
+   ],
+   "notify": [
+    "Sending resume...",
+    "Resume/cycle start: sent",
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Idle, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "estop_recovered_final",
+  "how": "~25 s after RESUME",
+  "files": [
+   "estop_recovered_final"
+  ],
+  "state": {
+   "dialog": [
+    "PRINT FAILED FluidNC entered Hold while waiting for motion to complete after streaming testsvg_20261210_054748: <Hold:0|MPos:1.000,2.000,3.000|FS:0,0|Ov:100,100,100>. Resume from line 85? NOT NOW RESU"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_read_from_board",
+  "how": "SETUP -> MACHINE -> tap READ FROM BOARD",
+  "files": [
+   "machine_read_from_board"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_write_to_board_dialog",
+  "how": "SETUP -> MACHINE -> tap WRITE TO BOARD",
+  "files": [
+   "machine_write_to_board_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "WRITE TO BOARD Set {} on the controller and save its config file. The running config is backed up to logs/fluidnc_backup first. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_restart_board_dialog",
+  "how": "SETUP -> MACHINE -> tap RESTART BOARD",
+  "files": [
+   "machine_restart_board_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "RESTART BOARD This sends $Bye and reboots FluidNC (about 10 seconds). Use when the board is stuck in its fallback config (error:152). Homing is required afterwards. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_scan_lan",
+  "how": "SETUP -> MACHINE -> tap SCAN LAN",
+  "files": [
+   "machine_scan_lan"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Idle, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_connect",
+  "how": "SETUP -> MACHINE -> tap CONNECT",
+  "files": [
+   "machine_connect"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Idle, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_reset_abort_dialog",
+  "how": "SETUP -> MACHINE -> tap RESET / ABORT",
+  "files": [
+   "machine_reset_abort_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "SOFT RESET / ABORT This sends Ctrl-X and disables print. Use only to abort/reset FluidNC. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "machine_after_reset_abort",
+  "how": "RESET / ABORT -> CONFIRM (board in Alarm)",
+  "files": [
+   "machine_after_reset_abort"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending soft reset...",
+    "Soft reset/abort: sent",
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Alarm, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "alarm_setup_machine",
+  "how": "SETUP -> MACHINE with the board in Alarm",
+  "files": [
+   "alarm_setup_machine",
+   "alarm_setup_machine__scroll1"
+  ]
+ },
+ {
+  "name": "alarm_print_text",
+  "how": "CREATE -> TEXT -> PRINT TEXT with the board in Alarm",
+  "files": [
+   "alarm_print_text"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "Resolve system check before PRINT SVG: fluidnc: FluidNC online: HTTP offline, Telnet online, state Alarm, MPos 1.000,2.000,3.000; controller must be Idle for real print OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "alarm_unlock_dialog",
+  "how": "SETUP -> MACHINE -> UNLOCK (confirmation)",
+  "files": [
+   "alarm_unlock_dialog"
+  ],
+  "state": {
+   "dialog": [
+    "UNLOCK ALARM This sends $X. It clears FluidNC alarm state without moving the machine. CANCEL CONFIRM"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "alarm_after_unlock",
+  "how": "UNLOCK -> CONFIRM",
+  "files": [
+   "alarm_after_unlock"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending unlock...",
+    "Unlock alarm: ok",
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Idle, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "print_new_run",
+  "how": "PRINT -> tap NEW RUN",
+  "files": [
+   "print_new_run"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Run baseline set; old Firebase jobs not skipped: Firebase Admin is not configured. Set NEJE_FIREBASE_CREDENTIALS to a service account JSON. Project/bucket can come from NEJE_FIREBASE_* or FIREBASE_PRO"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "print_stop_system",
+  "how": "PRINT -> tap STOP SYSTEM",
+  "files": [
+   "print_stop_system"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "System stopped safely"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25b2 ERROR",
+   "banner": [],
+   "next": "Next action / Jog to the paper origin, then SET WORK ZERO below. / blockers: work zero \u00b7 queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_too_wide",
+  "how": "CREATE -> TEXT -> one 62-character line at 10 mm cap height, REFRESH PREVIEW (drawing wider than the sheet)",
+  "files": [
+   "create_text_too_wide"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_too_wide_print",
+  "how": "CREATE -> TEXT -> PRINT TEXT while the text is wider than the sheet",
+  "files": [
+   "create_text_too_wide_print"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Nothing to print yet."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_long_ready",
+  "how": "CREATE -> TEXT, 12 lines of text, work zero set, Require Firebase off",
+  "files": [
+   "create_text_long_ready"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_create_text_6s",
+  "how": "PRINT TEXT (long text), 6 s in",
+  "files": [
+   "printing_create_text_6s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_setup_machine",
+  "how": "SETUP -> MACHINE while the print runs",
+  "files": [
+   "printing_setup_machine"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_connect_attempt",
+  "how": "SETUP -> MACHINE -> CONNECT while the print runs",
+  "files": [
+   "printing_connect_attempt"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Run, MPos 1.000,2.000,3.000"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_jog_attempt",
+  "how": "machine rail -> X+ jog while the print runs",
+  "files": [
+   "printing_jog_attempt"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking FluidNC...",
+    "FluidNC online: HTTP offline, Telnet online, state Run, MPos 1.000,2.000,3.000",
+    "Sending jog X...",
+    "jog blocked while plotter is printing"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_print_tab",
+  "how": "PRINT tab while the text print runs",
+  "files": [
+   "printing_print_tab"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending jog X...",
+    "jog blocked while plotter is printing"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_print_again",
+  "how": "PRINT TEXT pressed again while printing",
+  "files": [
+   "printing_print_again"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "A print is already running; stop it first OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_change_pen_after_refused_print_2s",
+  "how": "top bar -> CHANGE PEN during the print, after PRINT TEXT had been pressed a second time and refused (2 s)",
+  "files": [
+   "printing_change_pen_after_refused_print_2s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "FluidNC is streaming a print; this waits until the print stops OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_change_pen_after_refused_print_9s",
+  "how": "same, 9 s after CHANGE PEN: the print is still running, no pen-change dialog",
+  "files": [
+   "printing_change_pen_after_refused_print_9s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "FluidNC is streaming a print; this waits until the print stops OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_change_pen_after_refused_print_done_tap",
+  "how": "same, tapping DONE (no dialog exists)",
+  "files": [
+   "printing_change_pen_after_refused_print_done_tap"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "FluidNC is streaming a print; this waits until the print stops OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_stop_print_1s",
+  "how": "top bar -> STOP PRINT during the print (1.5 s)",
+  "files": [
+   "printing_stop_print_1s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Stop requested; draining the last moves, then pen up",
+    "Uploaded SVG paused at line 793/1196: TEXT ZZBVFNTL"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "printing_stop_print_10s",
+  "how": "10 s after STOP PRINT",
+  "files": [
+   "printing_stop_print_10s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "stopped_create_text",
+  "how": "CREATE -> TEXT after STOP PRINT (what next?)",
+  "files": [
+   "stopped_create_text",
+   "stopped_create_text__scroll1"
+  ]
+ },
+ {
+  "name": "stopped_setup_machine",
+  "how": "SETUP -> MACHINE after STOP PRINT",
+  "files": [
+   "stopped_setup_machine",
+   "stopped_setup_machine__scroll1"
+  ]
+ },
+ {
+  "name": "stopped_print_again",
+  "how": "PRINT TEXT after STOP PRINT",
+  "files": [
+   "stopped_print_again"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "stopped_print_again_final",
+  "how": "45 s later",
+  "files": [
+   "stopped_print_again_final"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "setup_history_after_stop",
+  "how": "SETUP -> HISTORY after a stopped and a repeated print",
+  "files": [
+   "setup_history_after_stop",
+   "setup_history_after_stop__scroll1"
+  ]
+ },
+ {
+  "name": "penchange_printing_7s",
+  "how": "third print (12 lines), 7 s in; nothing else pressed",
+  "files": [
+   "penchange_printing_7s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 PRINTING",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 FluidNC \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "penchange_2s",
+  "how": "top bar -> CHANGE PEN during the print (2 s)",
+  "files": [
+   "penchange_2s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Finishing the buffered moves, then parking for the pen change..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "penchange_9s",
+  "how": "9 s after CHANGE PEN",
+  "files": [
+   "penchange_9s"
+  ],
+  "state": {
+   "dialog": [
+    "CHANGE PEN Swap the pen and seat it on the plate, then press DONE. The print resumes from line 77. PEN UP, DON'T RESUME DONE"
+   ],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "penchange_done_4s",
+  "how": "CHANGE PEN dialog -> DONE (4 s)",
+  "files": [
+   "penchange_done_4s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Resuming the print...",
+    "Resolve system check before RESUME: fluidnc: FluidNC online: HTTP offline, Telnet online, state Run, MPos 1.000,2.000,3.000; controller must be Idle for real print OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "penchange_resumed_10s",
+  "how": "10 s after DONE",
+  "files": [
+   "penchange_resumed_10s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Resolve system check before RESUME: fluidnc: FluidNC online: HTTP offline, Telnet online, state Run, MPos 1.000,2.000,3.000; controller must be Idle for real print OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "print_finished",
+  "how": "the print ran to the end",
+  "files": [
+   "print_finished"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Resolve system check before RESUME: fluidnc: FluidNC online: HTTP offline, Telnet online, state Run, MPos 1.000,2.000,3.000; controller must be Idle for real print OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25ae\u25ae OPERATOR PAUSED",
+   "banner": [],
+   "next": "Next action / START PRINT / blockers: queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "create_text_after_finished_print",
+  "how": "CREATE -> TEXT after a completed print",
+  "files": [
+   "create_text_after_finished_print",
+   "create_text_after_finished_print__scroll1"
+  ]
+ },
+ {
+  "name": "print_after_finished_print",
+  "how": "PRINT tab after a completed print",
+  "files": [
+   "print_after_finished_print",
+   "print_after_finished_print__scroll1"
+  ]
+ },
+ {
+  "name": "offline_cold_start",
+  "how": "no board reachable: page as first rendered",
+  "files": [
+   "offline_cold_start",
+   "offline_cold_start__scroll1"
+  ]
+ },
+ {
+  "name": "offline_setup_machine",
+  "how": "offline: SETUP -> MACHINE",
+  "files": [
+   "offline_setup_machine",
+   "offline_setup_machine__scroll1"
+  ]
+ },
+ {
+  "name": "offline_create_text",
+  "how": "offline: CREATE -> TEXT",
+  "files": [
+   "offline_create_text",
+   "offline_create_text__scroll1"
+  ]
+ },
+ {
+  "name": "offline_print",
+  "how": "offline: PRINT",
+  "files": [
+   "offline_print",
+   "offline_print__scroll1"
+  ]
+ },
+ {
+  "name": "offline_connect_1s",
+  "how": "offline: SETUP -> MACHINE -> CONNECT (1 s)",
+  "files": [
+   "offline_connect_1s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking FluidNC..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_connect_7s",
+  "how": "offline: CONNECT, 7 s later",
+  "files": [
+   "offline_connect_7s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_scan_lan_1s",
+  "how": "offline: SETUP -> MACHINE -> SCAN LAN (1 s)",
+  "files": [
+   "offline_scan_lan_1s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Checking FluidNC..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_scan_lan_7s",
+  "how": "offline: SCAN LAN, 7 s later",
+  "files": [
+   "offline_scan_lan_7s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_read_from_board_1s",
+  "how": "offline: SETUP -> MACHINE -> READ FROM BOARD (1 s)",
+  "files": [
+   "offline_read_from_board_1s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_read_from_board_7s",
+  "how": "offline: READ FROM BOARD, 7 s later",
+  "files": [
+   "offline_read_from_board_7s"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_jog",
+  "how": "offline: machine rail -> X+",
+  "files": [
+   "offline_jog"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending jog X...",
+    "Jog X 1mm F1000: [Errno 61] Connection refused"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_set_work_zero",
+  "how": "offline: SET WORK ZERO -> CONFIRM",
+  "files": [
+   "offline_set_work_zero"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Sending set work zero...",
+    "Set work zero: [Errno 61] Connection refused",
+    "Checking FluidNC..."
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_print_text",
+  "how": "offline: CREATE -> TEXT -> PRINT TEXT on a fresh install",
+  "files": [
+   "offline_print_text"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "Resolve system check before PRINT SVG: fluidnc: FluidNC Telnet offline: 127.0.0.1:23; HTTP offline ([Errno 61] Connection refused) OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "offline_estop",
+  "how": "offline: EMERGENCY STOP",
+  "files": [
+   "offline_estop"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "[Errno 61] Connection refused"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u2715 OFFLINE",
+   "banner": [],
+   "next": "Next action / Connect the plotter first: SETUP \u2192 MACHINE \u2192 CONNECT. / blockers: plotter offline \u00b7 work zero \u00b7 queue \u00b7 print paused / Manual motion"
+  }
+ },
+ {
+  "name": "draw_cold_start",
+  "how": "neje-draw (DRAW variant, fake board): page as first rendered",
+  "files": [
+   "draw_cold_start",
+   "draw_cold_start__scroll1"
+  ]
+ },
+ {
+  "name": "draw_setup_machine",
+  "how": "draw: SETUP -> MACHINE",
+  "files": [
+   "draw_setup_machine",
+   "draw_setup_machine__scroll1"
+  ]
+ },
+ {
+  "name": "draw_create_text",
+  "how": "draw: CREATE -> TEXT",
+  "files": [
+   "draw_create_text",
+   "draw_create_text__scroll1"
+  ]
+ },
+ {
+  "name": "draw_setup_pen",
+  "how": "draw: SETUP -> PEN",
+  "files": [
+   "draw_setup_pen",
+   "draw_setup_pen__scroll1"
+  ]
+ },
+ {
+  "name": "draw_create_image",
+  "how": "draw: CREATE -> IMAGE",
+  "files": [
+   "draw_create_image",
+   "draw_create_image__scroll1"
+  ]
+ },
+ {
+  "name": "draw_print_text",
+  "how": "draw: CREATE -> TEXT -> PRINT TEXT on a fresh install",
+  "files": [
+   "draw_print_text"
+  ],
+  "state": {
+   "dialog": [],
+   "notify": [
+    "Printing SVG...",
+    "Set work zero before PRINT SVG OK"
+   ],
+   "menu": [],
+   "tooltip": [],
+   "chip": "\u25cf IDLE",
+   "banner": [],
+   "next": "Manual motion / Jog is live. Step and feed apply to the next move. / Step mm / 1"
+  }
+ }
+]
