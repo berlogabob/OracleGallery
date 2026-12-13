@@ -157,7 +157,14 @@ def main() -> None:
     ui.page("/")(build_page)
     host = os.getenv("NEJE_GUI_HOST", "127.0.0.1")
     port = int(os.getenv("NEJE_GUI_PORT", "8787"))
-    ui.run(host=host, port=port, reload=False, title="Oracle Operator")
+    ui.run(host=host, port=port, reload=False, title="Oracle Operator", reconnect_timeout=RECONNECT_SECONDS)
+
+
+# NiceGUI's default (3 s) makes the socket's ping timeout 2 s. A preview here is a megabyte of
+# SVG: the browser can be busy drawing it for longer than that, the socket was dropped and the
+# page reloaded, losing whatever was being typed (2026-12-10). One grid refresh was measured
+# holding the browser for 4.3 s; 30 s here gives a 12 s ping timeout.
+RECONNECT_SECONDS = 30.0
 
 
 def main_draw() -> None:
@@ -167,7 +174,7 @@ def main_draw() -> None:
     ui.page("/")(lambda: build_page(oracle=False))
     host = os.getenv("NEJE_GUI_HOST", "127.0.0.1")
     port = int(os.getenv("NEJE_DRAW_PORT", "8788"))
-    ui.run(host=host, port=port, reload=False, title="NejeDraw")
+    ui.run(host=host, port=port, reload=False, title="NejeDraw", reconnect_timeout=RECONNECT_SECONDS)
 
 
 if __name__ == "__main__":

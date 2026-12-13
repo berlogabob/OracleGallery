@@ -1529,3 +1529,20 @@ def test_pen_up_buttons_move_the_lift_of_the_drawing_being_printed(monkeypatch: 
     ctx.nudge_pen_up(-1)
     assert ctx.settings.z_top_soft_us == lowest and ctx.supervisor.pen_up_mm == lowest_lift
     assert ctx.fields["z_top_soft_us"].value == lowest, "the field goes back to the height in force"
+
+
+def test_fields_that_redraw_as_they_are_typed_wait_for_the_typing_to_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-12-10: each key of "210" re-rendered the grid, the browser stalled past the socket's
+    ping timeout and the page reloaded before the width was finished."""
+    from neje_oracle.blocks.gui.workspaces import grid as grid_workspace  # noqa: PLC0415
+
+    ctx = _new_ctx(monkeypatch)
+    with ui.column():
+        for build in (calibration.build_sections, image_workspace.build_sections, grid_workspace.build_section):
+            build(ctx)
+
+    for key in ("grid_width_mm", "grid_time_budget_min", "image_width_mm", "image_height_mm"):
+        assert ctx.fields[key].props.get("debounce") == "600", key
+    # A field committed on blur reads its value when Enter is pressed: a pause there would hand
+    # the Enter the value from before the typing.
+    assert "debounce" not in ctx.fields["z_top_soft_us"].props

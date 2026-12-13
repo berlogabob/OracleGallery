@@ -284,6 +284,13 @@ def number_field(*args: Any, **kwargs: Any) -> Any:
     return _DecimalNumber(*args, **kwargs)
 
 
+# A field that re-renders a drawing as it is typed waits for the typing to pause. Each key of
+# "210" used to render "2", "21" and "210": megabytes of SVG three times over, the browser
+# stalled past the socket's ping timeout and the page reloaded before the number was finished
+# (2026-12-10). Leaving the field or Enter still sends the value at once.
+TYPING_PAUSE = "debounce=600"
+
+
 def number_control(
     fields: dict[str, Any],
     key: str,
@@ -310,7 +317,7 @@ def number_control(
         control.on("blur", lambda _: on_change())
         control.on("keydown.enter", lambda _: on_change())
     else:
-        control.on_value_change(on_change)
+        control.props(TYPING_PAUSE).on_value_change(on_change)
     control.on("dblclick", lambda _: _reset_control(control, default, on_change))
     if tooltip:
         control.tooltip(tooltip)
