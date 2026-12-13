@@ -606,6 +606,7 @@ def _build_z_positions_card(ctx: GuiContext) -> None:
                 f"Store the machine's current Z as {label}."
             )
             rows.append((key, refresh_label))
+            ctx.z_row_commit[key] = on_change
             refresh_label()
 
     with card(
@@ -818,7 +819,9 @@ def _build_z_tune_card(ctx: GuiContext) -> None:
         "Jog Z until the nib just marks the paper, then SET AS BOTTOM SOFT. "
         "Jog up to the shallowest height that clears the paper, then SET AS TOP SOFT. "
         "SAVE AS PROFILE above keeps both. The readout is the pulse the servo is holding "
-        "and how far below pen-up that really is.",
+        "and how far below pen-up that really is. While a drawing prints, PEN-UP LOWER and "
+        "PEN-UP HIGHER move Top soft by one Z step and the drawing follows from its next lift: "
+        "lower it until the pen drags between strokes, then go back up a step.",
     ):
         with toolbar(full_width=True):
             # The tuner's own ladder (scripts/z_servo_tune.py): an SG90's dead band is 5-10us,
@@ -843,6 +846,13 @@ def _build_z_tune_card(ctx: GuiContext) -> None:
             safe_action_button("GO TO LOAD", ctx.goto_load).tooltip(
                 "Move to the saved Pen load position. Put the calibration plate down first; keep the canvas clear."
             )
+        with toolbar(full_width=True):
+            for label, sign, effect in (("PEN-UP LOWER", -1, "shorter, faster"), ("PEN-UP HIGHER", 1, "more clearance")):
+                ctx.only_while_drawing(
+                    safe_action_button(label, lambda sign=sign: ctx.nudge_pen_up(sign)).tooltip(
+                        f"Only while a drawing prints. Moves pen-up one Z step: lifts get {effect}."
+                    )
+                )
 
 
 def _build_pen_profile_row(ctx: GuiContext) -> None:

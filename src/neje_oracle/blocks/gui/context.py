@@ -306,6 +306,8 @@ class GuiContext:
         self.print_banner_resume: Any = None
         self.print_banner_cancel: Any = None
         self._print_locked: list[tuple[Any, bool, Callable[[], bool] | None]] = []
+        self._drawing_only: list[Any] = []  # controls that act on the stream of a drawing: see only_while_drawing
+        self.z_row_commit: dict[str, Callable[[], None]] = {}  # SETUP > PEN's Z rows: commit as a typed edit does
         self._streaming = False  # the last refresh_status saw a print streaming (any tab's)
         self._refusals: list[Any] = []  # persistent refusal toasts still on screen
         self._probed = False  # no answer from the board yet, online or offline: the chip says CONNECTING
@@ -1598,7 +1600,24 @@ class GuiContext:
             ui.notify(problems[0], color="negative")
             return False
         self.persist_and_refresh()
+        if getattr(self.supervisor, "pen_up_mm", None) is not None:
+            # A drawing is streaming: its lifts follow from the next one sent (machine.live_pen_up).
+            self.supervisor.pen_up_mm = self.settings.z_up_mm
         return True
+
+    def nudge_pen_up(self, sign: int) -> None:
+        """Move pen-up (Top soft) one Z step while a drawing prints, to find the lowest lift that clears.
+
+        Nothing is sent to the board: the stream writes the height into each lift as it goes out.
+        """
+        control = self.fields["z_top_soft_us"]
+        # Pulses rise as the pen goes down: ZPositions.problems() orders the five that way.
+        wanted = int(control.value or 0) - sign * abs(int(self.fields["z_step"].value or 10))
+        control.value = wanted
+        control.update()
+        self.z_row_commit["z_top_soft_us"]()  # validates the five as a set, saves, refreshes the mm column
+        if int(self.settings.z_top_soft_us) == wanted:
+            ui.notify(f"Pen-up {wanted} us (Z {self.settings.z_up_mm:.2f}): from the next lift.", color="info")
 
     async def goto_z_position(self, field_key: str) -> None:
         """Move the servo to one of the five named positions, by its pulse field.
@@ -1684,6 +1703,11 @@ class GuiContext:
             return
         await self._pen_change_dialog()
 
+    def only_while_drawing(self, element: Any) -> Any:
+        """Enable a control only while a drawing is streaming: it acts on that stream and nothing else."""
+        self._drawing_only.append(element)
+        return element
+
     def lock_while_printing(
         self, element: Any, *, during_trace: bool = True, ready: Callable[[], bool] | None = None
     ) -> Any:
@@ -1701,6 +1725,8 @@ class GuiContext:
             # The CREATE strip stays live during a frame trace: the same button stops it, and PRINT ends a loop.
             free = not busy or (tracing and not during_trace)
             element.set_enabled(free and (ready is None or ready()))
+        for element in self._drawing_only:
+            element.set_enabled(getattr(self.supervisor, "pen_up_mm", None) is not None)
 
     def _refresh_print_banner(self, printing: bool) -> None:
         if self.print_banner is None:
@@ -1751,6 +1777,8 @@ class GuiContext:
     def notify_refusal(self, message: str, *, error: bool = False) -> None:
         """A refused or failed print stays on screen until dismissed: a 5 s toast read as
         "DONE does nothing" on 2026-11-27, when the resume was refused for an Alarm."""
+        if any(not note.is_deleted and note.message == message for note in self._refusals):
+            return  # PRINT pressed again: the same refusal is still on screen, a second copy adds nothing
         self._refusals.append(
             ui.notification(message, color="negative" if error else "warning", timeout=0, close_button="OK")
         )

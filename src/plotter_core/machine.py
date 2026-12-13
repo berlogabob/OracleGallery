@@ -3,9 +3,11 @@ from __future__ import annotations
 import contextlib
 import functools
 import json
+import math
 import re
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -80,13 +82,25 @@ def travel_problem(
             continue
         low, high = min(values) + offset, max(values) + offset
         if low < -0.01 or high > travel + 0.01:
+            # The numbers alone left the operator pressing PRINT again (2026-12-10): say where
+            # work zero has to be. Rounded inward, so the range named really fits.
+            first, last = math.ceil(-min(values) * 10) / 10, math.floor((travel - max(values)) * 10) / 10
+            fix = (
+                f"it fits with work zero between {axis}{first:.1f} and {axis}{last:.1f}"
+                if first <= last
+                else f"it is {max(values) - min(values):.1f} mm, more than the machine's {travel:.1f}"
+            )
             problems.append(
                 f"{axis} would run {min(values):.1f}..{max(values):.1f} from work zero {axis}{offset:.1f}, "
-                f"but the machine only has {-offset:.1f}..{travel - offset:.1f}"
+                f"but the machine only has {-offset:.1f}..{travel - offset:.1f} ({fix})"
             )
     if not problems:
         return None
-    return "Drawing leaves the machine: " + "; ".join(problems) + ". Move work zero or pick another anchor."
+    return (
+        "Drawing leaves the machine: "
+        + "; ".join(problems)
+        + ". Jog there and SET WORK ZERO, pick another anchor, or make the drawing smaller."
+    )
 
 
 # The board settings the GUI may change: XY acceleration and the canvas (max travel).
@@ -283,6 +297,38 @@ def resume_gcode(gcode: str, sent: int, gui_settings: GuiSettings) -> str:
     return f"; resume from sendable line {sent}\n" + "\n".join(header + commands[sent:]) + "\n"
 
 
+_PEN_UP_LINE = re.compile(r"G0 Z-?\d+(?:\.\d+)?")
+_PEN_DOWN_LINE = re.compile(r"G1 Z(-?\d+(?:\.\d+)?) F")
+
+
+def live_pen_up(gcode: str, height_mm: Callable[[], float | None]) -> Callable[[str], str] | None:
+    """A rewriter for transport.send: every pen lift goes to `height_mm()` as it reads when sent.
+
+    The lift height was written into the file before the print, so finding the lowest lift that
+    still clears the paper cost a whole drawing per try -- and lifts are about half of this
+    machine's plot time. The file's own lift is its most common bare `G0 Z` line: a resumed
+    print opens with one more, at whatever the setting is by then.
+    None when the file lifts no pen this way (an M3/M5 pen, or nothing drawn).
+    """
+    lines = [line.strip() for line in gcode.splitlines()]
+    lifts = Counter(line for line in lines if _PEN_UP_LINE.fullmatch(line))
+    drops = [float(match.group(1)) for line in lines if (match := _PEN_DOWN_LINE.match(line))]
+    if not lifts or not drops:
+        return None
+    written = lifts.most_common(1)[0][0]
+    drawing_mm = max(drops)
+
+    def rewrite(line: str) -> str:
+        if line != written:
+            return line
+        height = height_mm()
+        # At or below the drawing height a lift is no lift: every travel move would be a stroke.
+        # The GUI refuses that long before (ZPositions.problems); this is for whatever else calls.
+        return line if height is None or not drawing_mm < height <= 0.0 else f"G0 Z{height:.3f}"
+
+    return rewrite
+
+
 class MachineService:
     """Everything that drives the plotter: FluidNC status, jog, pen, homing, work zero,
     direct prints with stop, pause and resume.
@@ -296,6 +342,9 @@ class MachineService:
     runtime_store: OracleRuntimeStore
     transport_factory: Callable[[PlotterSettings], FluidNCTransport]
     _work_offset_cache: tuple[float, float, float] | None = None  # G54, read once per change
+    # The lift height of the drawing being streamed, None when none is. The operator's screen
+    # writes it (SETUP > PEN) and the stream reads it at every lift: see live_pen_up.
+    pen_up_mm: float | None = None
 
     def run_system_check(self, gui_settings: GuiSettings) -> SystemCheckResult:
         raise NotImplementedError
@@ -529,6 +578,11 @@ class MachineService:
         self.runtime_store.set_component(
             "print", ComponentStatus.RUNNING, message=f"Printing {kind}: {label}", heartbeat=True
         )
+        # Drawings only: the calibration sheets vary their Z on purpose, line by line.
+        # An M3/M5 pen needs no flag here: its file has no Z lift, and live_pen_up returns None.
+        rewrite = live_pen_up(gcode, lambda: self.pen_up_mm) if kind == "Drawing" else None
+        if rewrite is not None:
+            self.pen_up_mm = gui_settings.z_up_mm
         try:
             gcode_path = self.transport_factory(self.plotter_settings).send(
                 gcode=gcode,
@@ -536,6 +590,7 @@ class MachineService:
                 dry_run=False,
                 progress_callback=record_progress,
                 should_stop=should_stop,
+                rewrite=rewrite,
             )
         except PrintStopRequested:
             # Graceful: the stream drained and the controller is Idle, not in Alarm.
@@ -578,6 +633,8 @@ class MachineService:
             return self.runtime_store.set_component(
                 "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
             )
+        finally:
+            self.pen_up_mm = None  # nothing streaming: the screen's lift buttons go quiet
 
         plotter_store.save_runtime_state(
             PlotterRuntimeState(

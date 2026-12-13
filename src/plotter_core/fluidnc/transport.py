@@ -487,7 +487,10 @@ class FluidNCTransport:
         dry_run: bool | None = None,
         progress_callback: Callable[[int, int], None] | None = None,
         should_stop: Callable[[], bool] | None = None,
+        rewrite: Callable[[str], str] | None = None,
     ) -> Path:
+        """Stream `gcode`. `rewrite` sees each line as it is about to be sent, not when the file
+        was built: it is how a setting changed during a print reaches the lines still to go."""
         prune_spool(self.settings.spool_root, self.settings.spool_retention_days)
         gcode_path = self.settings.spool_root / f"{sheet_id}.gcode"
         gcode_path.write_text(gcode, encoding="utf-8")
@@ -518,6 +521,7 @@ class FluidNCTransport:
                         sheet_id=sheet_id,
                         progress_callback=progress_callback,
                         should_stop=should_stop,
+                        rewrite=rewrite,
                     )
             else:
                 # Absolute coordinates make a G0/G1/G4 safe to send twice; a relative move is not.
@@ -526,6 +530,8 @@ class FluidNCTransport:
                     if should_stop is not None and should_stop():
                         stopped_early = True
                         break
+                    if rewrite is not None:
+                        line = rewrite(line)
                     result = self._stream_line(
                         conn,
                         line,
@@ -552,6 +558,7 @@ class FluidNCTransport:
         sheet_id: str,
         progress_callback: Callable[[int, int], None] | None,
         should_stop: Callable[[], bool] | None = None,
+        rewrite: Callable[[str], str] | None = None,
     ) -> bool:
         """GRBL character-counting protocol: keep a sliding window of unacked
         lines whose combined byte size (line + newline) never exceeds
@@ -575,10 +582,12 @@ class FluidNCTransport:
         def fill_window() -> None:
             nonlocal next_to_send
             while next_to_send < total:
-                frame_bytes = len(lines[next_to_send]) + 1
+                line = lines[next_to_send] if rewrite is None else rewrite(lines[next_to_send])
+                frame_bytes = len(line) + 1
                 if outstanding_bytes and pending_bytes() + frame_bytes > RX_BUFFER:
-                    break
-                conn.sendall((lines[next_to_send] + "\n").encode("utf-8"))
+                    break  # not sent: it is rewritten afresh when the window has room
+                lines[next_to_send] = line  # an error message then quotes the line really sent
+                conn.sendall((line + "\n").encode("utf-8"))
                 outstanding_bytes.append(frame_bytes)
                 next_to_send += 1
 

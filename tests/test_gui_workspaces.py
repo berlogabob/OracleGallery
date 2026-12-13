@@ -1487,3 +1487,45 @@ def test_text_card_remembers_the_notice_wraps_it_and_refuses_letters_the_font_la
     textarea = next(e for e in root.descendants() if isinstance(e, ui.textarea))
     textarea.value = "Novo aviso"
     assert ctx.settings.text_content == "Novo aviso"
+
+
+def test_pen_up_buttons_move_the_lift_of_the_drawing_being_printed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Finding the lowest lift that clears the paper used to cost a whole drawing per try."""
+    ctx = _new_ctx(monkeypatch)
+    with ui.column():
+        for build in (
+            connection.build,
+            calibration.build_sections,
+            tests_workspace.build,
+            work.build_diagnostics,
+            image_workspace.build_sections,
+        ):
+            build(ctx)
+    buttons = ctx._drawing_only
+    assert len(buttons) == 2
+
+    ctx.apply_print_locks()
+    assert not any(button.enabled for button in buttons), "no drawing streaming: nothing for them to act on"
+
+    ctx.supervisor.pen_up_mm = ctx.settings.z_up_mm  # what _stream_gcode sets while a drawing streams
+    ctx.apply_print_locks()
+    assert all(button.enabled for button in buttons)
+
+    top, lift = int(ctx.settings.z_top_soft_us), ctx.settings.z_up_mm
+    ctx.fields["z_step"].value = 10
+    ctx.nudge_pen_up(-1)
+    assert ctx.settings.z_top_soft_us == top + 10, "pulses rise as the pen goes down"
+    assert ctx.supervisor.pen_up_mm == ctx.settings.z_up_mm < lift, "the stream reads the new height at its next lift"
+    assert ctx.fields["z_top_soft_us"].value == top + 10
+
+    ctx.nudge_pen_up(1)
+    assert ctx.settings.z_top_soft_us == top and ctx.supervisor.pen_up_mm == lift
+
+    # Down to the pen-load height is where a lift stops being one: refused, nothing moves.
+    ctx.fields["z_step"].value = 50
+    while int(ctx.settings.z_top_soft_us) + 50 < int(ctx.settings.z_load_us):
+        ctx.nudge_pen_up(-1)
+    lowest, lowest_lift = int(ctx.settings.z_top_soft_us), ctx.supervisor.pen_up_mm
+    ctx.nudge_pen_up(-1)
+    assert ctx.settings.z_top_soft_us == lowest and ctx.supervisor.pen_up_mm == lowest_lift
+    assert ctx.fields["z_top_soft_us"].value == lowest, "the field goes back to the height in force"
