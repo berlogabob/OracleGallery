@@ -402,6 +402,14 @@ class GuiSettings:
     # The grid sheet is a square this wide; 240 leaves room on the 255 mm canvas.
     grid_width_mm: float = 240.0
     grid_cell_modes: list[str] = field(default_factory=list)
+    # CREATE > TEXT. The notice being written survives a reload: it was retyped after every restart.
+    # SIMPLEX: one of the three fonts that draw accents and Cyrillic (plotter_core.text.shx).
+    # 180 mm: an A4 sheet across, less 15 mm margins.
+    text_content: str = "NEJE\nORACLE"
+    text_font: str = "zzsimplex"
+    text_cap_height_mm: float = 10.0
+    text_max_width_mm: float = 180.0
+    text_align: str = "left"
 
     def apply_system_mode(self) -> None:
         policy = mode_policy(self.system_mode)

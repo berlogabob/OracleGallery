@@ -69,6 +69,104 @@ def _cap_height_factor(name: str, font_dir: Path | None = None) -> float:
     return 1.0
 
 
+# What pasted text carries that an engraving font rarely has, and what draws the same thing. Used
+# only where the font has no glyph of its own. 127-129 are the SHX codes for the degree,
+# plus-minus and diameter signs (AutoCAD's %%d %%p %%c).
+_FALLBACKS = {
+    "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u00ab": '"', "\u00bb": '"',
+    "\u2018": "'", "\u2019": "'", "\u201a": "'",
+    "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u2011": "-",
+    "\u2026": "...", "\u2022": "-",
+    "\u00a0": " ", "\u2009": " ", "\u202f": " ", "\t": "    ",
+    "\u0401": "\u0415", "\u0451": "\u0435",
+    "\u00b0": "\x7f", "\u00b1": "\x80", "\u2300": "\x81",
+}  # fmt: skip
+_ALIGN = {"left": 0.0, "center": 0.5, "right": 1.0}
+
+
+# The fonts whose letters above ASCII were read by eye, on a sheet of Portuguese, Russian, German
+# and Spanish: accents and Cyrillic are where they should be. A new font is ASCII-only until read.
+_UNICODE_FONTS = frozenset({"zzsimplex", "zztxt", "zzmonotxt"})
+
+
+@lru_cache(maxsize=64)
+def _drawable(name: str, font_dir: Path | None = None) -> frozenset[int]:
+    """The character codes this font really draws, as ezdxf looks them up (by Unicode code point).
+
+    A code being in the file is not enough. On a sheet of all 38 fonts: DINS has a C-cedilla at
+    128 and DIM a 7/8 fraction at 227 (code pages, not Unicode); Cdm draws its o-umlaut without
+    the dots; GENISO and ISOCP accents come out as ezdxf's empty box (it reads their base-letter
+    reference byte-swapped); LANDLET defines 127-255 as blanks. So above ASCII only the fonts in
+    _UNICODE_FONTS are trusted, plus AutoCAD's three signs at 127-129 where 130 is empty
+    (otherwise 128 is that C-cedilla), which held for all 13 fonts built that way.
+    shortcut: 35 fonts are ASCII-only here, upgrade (cp437 map, swapped references, more fonts
+    read by eye) the day SIMPLEX, TXT and MONOTXT are not enough for a notice.
+    """
+    cache = load_font(name, font_dir)
+    shapes = cache.font.shapes
+    signs = max(shapes) <= 255 and {127, 128, 129} <= shapes.keys() and 130 not in shapes
+    box = cache.empty_box.control_vertices()
+    codes = set()
+    for code in shapes:
+        if code <= 32 or (code > 126 and not (name in _UNICODE_FONTS or (signs and code <= 129))):
+            continue
+        glyph = cache.get_shape(code)
+        if glyph.control_vertices() != box and any(True for _ in glyph.sub_paths()):
+            codes.add(code)
+    return frozenset(codes)
+
+
+def fit_text(text: str, font: str, font_dir: Path | None = None) -> tuple[str, list[str]]:
+    """`text` as this font can draw it, and the characters it cannot draw at all.
+
+    ezdxf draws a character the font lacks as an empty box the size of an A, without a word: a
+    notice in Portuguese came out with boxes for every accented letter in most of the fonts, and
+    curly quotes or a long dash pasted from a phone are in none of them. Look-alikes are swapped
+    in; what is left is for the caller to refuse.
+    """
+    drawable = _drawable(font, font_dir)
+    drawn: list[str] = []
+    missing: list[str] = []
+    for character in text.replace("\r\n", "\n").replace("\r", "\n"):
+        plain = _FALLBACKS.get(character)
+        if character in "\n " or ord(character) in drawable:
+            drawn.append(character)
+        elif plain is not None and all(c == " " or ord(c) in drawable for c in plain):
+            drawn.append(plain)
+        elif character.isspace():
+            drawn.append(" ")
+        elif character not in missing:
+            missing.append(character)
+    return "".join(drawn), missing
+
+
+def wrap_text(
+    text: str, *, font: str, cap_height_mm: float, max_width_mm: float, font_dir: Path | None = None
+) -> str:
+    """Break lines at spaces so that none is wider than `max_width_mm`. The typed breaks stay.
+
+    A line that already fits is kept as typed, spaces and all. A single word wider than the limit
+    stays whole on a line of its own: the caller sees it in the block's width.
+    """
+    cache = load_font(font, font_dir)
+    render_cap_mm = cap_height_mm * _cap_height_factor(font, font_dir)
+    lines: list[str] = []
+    for typed in text.split("\n"):
+        if cache.get_text_length(typed, render_cap_mm, 1.0) <= max_width_mm:
+            lines.append(typed)
+            continue
+        line = ""
+        for word in typed.split():
+            longer = f"{line} {word}" if line else word
+            if line and cache.get_text_length(longer, render_cap_mm, 1.0) > max_width_mm:
+                lines.append(line)
+                line = word
+            else:
+                line = longer
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _flatten_glyphs(paths: list[shapefile.GlyphPath], flatten_mm: float) -> list[list[tuple[float, float]]]:
     polylines: list[list[tuple[float, float]]] = []
     for glyph_path in paths:
@@ -117,6 +215,7 @@ def _layout_text(
     line_spacing: float,
     flatten_mm: float,
     font_dir: Path | None,
+    align: str = "left",
 ) -> tuple[list[list[tuple[float, float]]], float, float]:
     """Return (Y-up unflipped polylines, block width, block height)."""
     cache = load_font(font, font_dir)
@@ -124,9 +223,8 @@ def _layout_text(
     line_advance = cap_height_mm * line_spacing
     render_cap_mm = cap_height_mm * _cap_height_factor(font, font_dir)
     all_points: list[list[tuple[float, float]]] = []
-    max_width = 0.0
-    for line_index, line in enumerate(text.split("\n")):
-        polylines, width = _line_layout(
+    laid_out = [
+        _line_layout(
             line,
             cache,
             cap_height_mm=render_cap_mm,
@@ -134,10 +232,14 @@ def _layout_text(
             letter_spacing_mm=letter_spacing_mm,
             flatten_mm=flatten_mm,
         )
-        max_width = max(max_width, width)
+        for line in text.split("\n")
+    ]
+    max_width = max((width for _, width in laid_out), default=0.0)
+    for line_index, (polylines, width) in enumerate(laid_out):
+        x_shift = (max_width - width) * _ALIGN[align]
         y_shift = -line_index * line_advance
         for polyline in polylines:
-            all_points.append([(x, y + y_shift) for x, y in polyline])
+            all_points.append([(x + x_shift, y + y_shift) for x, y in polyline])
 
     if not all_points:
         return [], 0.0, 0.0
@@ -159,6 +261,7 @@ def text_polylines(
     origin: tuple[float, float] = (0.0, 0.0),
     flatten_mm: float = 0.15,
     font_dir: Path | None = None,
+    align: str = "left",
 ) -> list[list[tuple[float, float]]]:
     all_points, _, _ = _layout_text(
         text,
@@ -169,6 +272,7 @@ def text_polylines(
         line_spacing=line_spacing,
         flatten_mm=flatten_mm,
         font_dir=font_dir,
+        align=align,
     )
     if not all_points:
         return []

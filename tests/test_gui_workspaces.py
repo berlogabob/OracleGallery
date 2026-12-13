@@ -1460,3 +1460,30 @@ def test_the_chip_says_connecting_until_the_board_has_answered(monkeypatch: pyte
     ctx.update_fluidnc_labels({"controller_state": "Idle"})
     ctx.refresh_status()
     assert "IDLE" in ctx.live_labels["fluidnc"].text
+
+
+def test_text_card_remembers_the_notice_wraps_it_and_refuses_letters_the_font_lacks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A lab notice: typed once, kept over a reload, wrapped to the paper, and never printed with
+    ezdxf's empty boxes where the font has no letter."""
+    ctx = _new_ctx(monkeypatch)
+    ctx.settings.text_content = "Atenção: não desligar a impressora durante a noite, por favor."
+    ctx.settings.text_font = "zzBVFNTL"  # ASCII only
+    ctx.settings.text_max_width_mm = 120.0
+
+    with ui.column() as root:
+        section = generative.build_text(ctx)
+    assert section is not None
+    section.refresh()
+    assert not section.ready(), "BVFNTL has no c-cedilla: nothing to print, not boxes"
+
+    font = next(e for e in root.descendants() if isinstance(e, ui.select) and e.props.get("label") == "Font")
+    font.value = "zzsimplex"
+    assert ctx.settings.text_font == "zzsimplex"
+    assert section.ready()
+    assert ctx.drawing_mm is not None and ctx.drawing_mm[0] <= 120.0, "one typed line, wrapped inside the max width"
+
+    textarea = next(e for e in root.descendants() if isinstance(e, ui.textarea))
+    textarea.value = "Novo aviso"
+    assert ctx.settings.text_content == "Novo aviso"
