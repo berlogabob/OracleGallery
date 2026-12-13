@@ -196,6 +196,9 @@ GUI layout:
   sheet's own recorded geometry, so moving layout sliders mid-print cannot make it lie.
   Which symbol lands in which cell is still chosen when the sheet is built.
 - Connection and recovery (`SETUP` → `MACHINE`): check WebUI/Telnet/status, connect, scan, unlock alarm, resume, soft reset. Jog, homing, pen and `SET WORK ZERO` live in the machine rail on every screen; `SET WORK ZERO` saves current XY as G54 X0 Y0 without changing Z.
+- Pen-up height during a print (`SETUP` → `PEN`, Z tune card): `PEN-UP LOWER` and `PEN-UP HIGHER` move Top soft by one Z step while a drawing prints, and the next lift uses the new height. Lower one step at a time and stop when the pen drags between strokes. The buttons are off when no drawing is printing; calibration sheets are not affected.
+- "Drawing leaves the machine": a drawing is placed by its anchor at work zero and must stay inside the machine's travel. The refusal gives the range of work zero in which the drawing fits. With the top-centre anchor the drawing is centred on work zero, so work zero at X105 (the middle of an A4 sheet whose left edge is at X0) takes drawings up to 210 mm wide; for wider ones move the paper and work zero right, or make the drawing narrower.
+- Width fields that redraw the preview (`IMAGE` Width/Height, `GRID` Width/Time budget) apply 0.6 s after the last key, or at once on Enter or when the field is left.
 - Logs (`SETUP` → `ADVANCED` → `Diagnostics`): the last local supervisor/preflight/uploader/plotter log lines from `logs/oracle_supervisor.log`.
 - Symbol scale correction (`SETUP` → `ADVANCED`): edit `assets/symbols/symbol_scales.json` with global and per-symbol scale controls. Scale values can go up to `5.0`; values above `1.0` intentionally may overlap neighbouring cells -- use `GENERATE G-CODE` before physical plotting.
 
