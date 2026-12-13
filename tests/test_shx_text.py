@@ -8,12 +8,14 @@ import pytest
 
 from plotter_core.gcode.svg_gcode import generate_absolute_svg_gcode
 from plotter_core.text.shx import (
+    fit_text,
     list_fonts,
     load_font,
     scan_fonts,
     text_extents,
     text_polylines,
     text_svg,
+    wrap_text,
 )
 
 EXPECTED_UNLOADABLE = {
@@ -200,3 +202,60 @@ def test_font_cache_is_fast() -> None:
         load_font("zzsimplex")
     elapsed = time.perf_counter() - start
     assert elapsed < 0.05
+
+
+def test_wrap_keeps_every_line_inside_the_width_and_the_typed_breaks() -> None:
+    notice = "Laser cutter is OUT OF ORDER until further notice.\n\nAsk  Anna."
+    wrapped = wrap_text(notice, font="zzsimplex", cap_height_mm=10.0, max_width_mm=180.0)
+
+    lines = wrapped.split("\n")
+    assert len(lines) > 3, "the long sentence wraps"
+    assert lines[-2:] == ["", "Ask  Anna."], "typed breaks stay, and a line that fits is kept as typed"
+    assert wrapped.replace("\n", " ").split() == notice.split(), "no word lost or split"
+    for line in lines:
+        assert text_extents(line, font="zzsimplex", cap_height_mm=10.0)[0] <= 180.0
+
+
+def test_a_word_wider_than_the_width_stays_whole_for_the_caller_to_refuse() -> None:
+    wrapped = wrap_text("A Supercalifragilistic B", font="zzsimplex", cap_height_mm=20.0, max_width_mm=60.0)
+
+    assert wrapped.split("\n") == ["A", "Supercalifragilistic", "B"]
+    assert text_extents(wrapped, font="zzsimplex", cap_height_mm=20.0)[0] > 60.0
+
+
+def test_centre_and_right_align_shift_the_short_line() -> None:
+    def short_line_left(align: str) -> float:
+        polylines = text_polylines("WWWWWWWW\nI", font="zzsimplex", cap_height_mm=10.0, align=align)
+        return min(x for polyline in polylines for x, y in polyline if y > 12.0)  # the second line
+
+    width, _ = text_extents("WWWWWWWW\nI", font="zzsimplex", cap_height_mm=10.0)
+    left, centre, right = (short_line_left(align) for align in ("left", "center", "right"))
+    assert left < 2.0
+    assert centre == pytest.approx(width / 2, abs=4.0)
+    assert right > width - 8.0
+
+
+def test_pasted_typography_becomes_what_the_font_can_draw() -> None:
+    drawn, missing = fit_text("“Do not open” — wait…\tOK\r\n", "zzBVFNTL")
+
+    assert drawn == '"Do not open" - wait...    OK\n'
+    assert missing == []
+
+
+def test_letters_a_font_lacks_are_named_instead_of_drawn_as_boxes() -> None:
+    notice = "Atenção: não desligar!"
+
+    # ASCII-only font: ezdxf would draw an empty box for each accented letter.
+    drawn, missing = fit_text(notice, "zzBVFNTL")
+    assert missing == ["ç", "ã"]
+    # GENISO has the codes, but ezdxf cannot build the glyphs: still missing, not a box.
+    assert fit_text(notice, "zzGENISO")[1] == ["ç", "ã"]
+    # The fonts read by eye draw accents and Cyrillic; a yo becomes a ye where there is none.
+    assert fit_text(notice, "zzsimplex") == (notice, [])
+    assert fit_text("Ёж", "zzsimplex") == ("Еж", [])
+
+
+def test_degree_sign_uses_the_shx_code_only_where_it_is_a_degree_sign() -> None:
+    assert fit_text("20 °C", "zzBVFNTL") == ("20 \x7fC", [])  # AutoCAD's sign at 127
+    assert fit_text("20 °C", "zzsimplex") == ("20 °C", [])  # its own glyph
+    assert fit_text("20 °C", "zzDINS")[1] == ["°"]  # a code page font: 128 is a C-cedilla there

@@ -321,13 +321,19 @@ def build_sketch_controls(ctx: GuiContext) -> oracle.Section:
 
 
 CAP_HEIGHT_MM = (1.0, 200.0)
+TEXT_WIDTH_MM = (20.0, 2000.0)
 
 
-def _cap_height_ok(value: object) -> bool:
+def _within(limits: tuple[float, float], value: object) -> bool:
     try:
-        return CAP_HEIGHT_MM[0] <= float(value) <= CAP_HEIGHT_MM[1]  # type: ignore[arg-type]
+        return limits[0] <= float(value) <= limits[1]  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return False
+
+
+def _font_name(font: str) -> str:
+    """The font as the menu names it: the SHX files carry no readable name of their own."""
+    return font.removeprefix("zz").strip("_").replace("_", " ").upper()
 
 
 def _font_options(fonts: list[str]) -> dict[str, str]:
@@ -345,8 +351,7 @@ def _font_options(fonts: list[str]) -> dict[str, str]:
             height_mm=height_mm,
             pen_width_mm=0.3,
         )
-        name = font.removeprefix("zz").strip("_").replace("_", " ").upper()
-        options[font] = f'<span class="font-option"><span>{name}</span>{sample}</span>'
+        options[font] = f'<span class="font-option"><span>{_font_name(font)}</span>{sample}</span>'
     return options
 
 
@@ -357,6 +362,9 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
         with oracle.card("Line text"):
             helper_text("No usable SHX fonts found in assets/fonts/shx.")
         return None
+    # The fonts that draw accents and Cyrillic lead the menu: they are the ones a refusal below
+    # sends the operator to, and they were 31st, 37th and 38th of 38.
+    fonts.sort(key=lambda font: bool(shx.fit_text("\u00e9\u0436", font)[1]))
 
     # render_card builds the knobs itself, but every knob's handler already calls refresh().
     # Handing the name a handle once the card exists keeps those call sites unaware of it.
@@ -367,52 +375,104 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
         if handle is not None:
             handle.refresh()
 
+    settings = ctx.settings
     font_select: ui.select
-    cap_height: ui.number
+    align_select: ui.select
     text_input: ui.textarea
-    last_cap = {"mm": 10.0}  # the last valid cap height: what the preview and the print use
+    # The last valid sizes: what the preview and the print use while a field holds a half-typed number.
+    last = {"cap": float(settings.text_cap_height_mm), "width": float(settings.text_max_width_mm)}
+
+    def keep(name: str, value: object) -> None:
+        setattr(settings, name, value)
+        refresh()
 
     def text_controls() -> None:
-        nonlocal font_select, cap_height, text_input
-        with ui.row().classes("gap-2 w-full items-center"):
-            font_select = (
-                ui.select(_font_options(fonts), value=fonts[0], label="Font")
-                .props("dense outlined options-html")
-                .classes("w-full")
+        nonlocal font_select, align_select, text_input
+        font_select = (
+            ui.select(
+                _font_options(fonts),
+                value=settings.text_font if settings.text_font in fonts else fonts[0],
+                label="Font",
+                on_change=lambda event: (keep("text_font", str(event.value)), ctx.save_settings()),
             )
+            .props("dense outlined options-html")
+            .classes("w-full")
+        )
+
+        def size_changed(key: str, name: str, limits: tuple[float, float], value: object) -> None:
+            if _within(limits, value):
+                last[key] = float(value)  # type: ignore[arg-type]
+                keep(name, last[key])
+
+        with oracle.toolbar(full_width=True):
             # No min=: nicegui clamps to it on blur, so -5 silently became 1 and the preview shrank to a
-            # speck. Out of range now marks the field and the last valid height stays (audit 2026-12-10 F-009).
-            cap_height = (
+            # speck. Out of range now marks the field and the last valid size stays (audit 2026-12-10 F-009).
+            sizes = [
                 oracle.number_field(
-                    "Cap height mm",
-                    value=10.0,
-                    step=1,
-                    validation={f"{CAP_HEIGHT_MM[0]:g} to {CAP_HEIGHT_MM[1]:g} mm": _cap_height_ok},
+                    label,
+                    value=last[key],
+                    step=step,
+                    validation={f"{limits[0]:g} to {limits[1]:g} mm": lambda value, limits=limits: _within(limits, value)},
+                    on_change=lambda event, key=key, name=name, limits=limits: size_changed(key, name, limits, event.value),
                 )
                 .props("dense outlined")
-                .classes("w-40")
+                .classes("w-32")
+                .tooltip(tip)
+                for label, key, name, limits, step, tip in (
+                    ("Cap height mm", "cap", "text_cap_height_mm", CAP_HEIGHT_MM, 1, "The height of a capital letter."),
+                    (
+                        "Max width mm",
+                        "width",
+                        "text_max_width_mm",
+                        TEXT_WIDTH_MM,
+                        10,
+                        "Longer lines wrap at a space to stay inside this width: the paper's width less its margins.",
+                    ),
+                )
+            ]
+            align_select = oracle.select(
+                {"left": "Left", "center": "Centre", "right": "Right"},
+                value=settings.text_align if settings.text_align in ("left", "center", "right") else "left",
+                label="Align",
+                on_change=lambda event: (keep("text_align", str(event.value)), ctx.save_settings()),
             )
         # rows, not autogrow: Quasar measures autogrow while this pane is still hidden, so the field
         # came up one line high with its label over the text (audit 2026-12-10 F-013).
-        text_input = ui.textarea("Text", value="NEJE\nORACLE").props("dense outlined rows=5").classes("w-full")
-        for control in (font_select, text_input):
-            control.on_value_change(lambda _: refresh())
-
-        def cap_changed() -> None:
-            if _cap_height_ok(cap_height.value):
-                last_cap["mm"] = float(cap_height.value)
-                refresh()
-
-        cap_height.on_value_change(lambda _: cap_changed())
+        text_input = (
+            ui.textarea(
+                "Text", value=settings.text_content, on_change=lambda event: keep("text_content", str(event.value or ""))
+            )
+            .props("dense outlined rows=6")
+            .classes("w-full")
+        )
+        # Typed text and sizes go to disk when the field is left, not on every key.
+        for control in (text_input, *sizes):
+            control.on("blur", lambda _: ctx.save_settings())
 
     def render_text() -> oracle.Render:
-        text = str(text_input.value or "")
+        typed = str(text_input.value or "")
+        font = str(font_select.value)
+        text, missing = shx.fit_text(typed, font)
+        if missing:
+            able = [_font_name(other) for other in fonts if not shx.fit_text(typed, other)[1]]
+            more = f" and {len(missing) - 8} more" if len(missing) > 8 else ""
+            raise ValueError(
+                f"{_font_name(font)} cannot draw {' '.join(missing[:8])}{more}. "
+                + (f"Fonts that can draw this text: {', '.join(able)}." if able else "No font here can draw it.")
+            )
         if not text.strip():
             raise ValueError("Type some text first.")
-        font = str(font_select.value)
-        cap_height_mm = last_cap["mm"]
-        polylines = shx.text_polylines(text, font=font, cap_height_mm=cap_height_mm)
+        cap_height_mm, max_width_mm = last["cap"], last["width"]
+        text = shx.wrap_text(text, font=font, cap_height_mm=cap_height_mm, max_width_mm=max_width_mm)
         width_mm, height_mm = shx.text_extents(text, font=font, cap_height_mm=cap_height_mm)
+        if width_mm > max_width_mm + 0.5:
+            # Only a single word can still be too wide after wrapping: name it.
+            word = max(text.split("\n"), key=lambda line: shx.text_extents(line, font=font, cap_height_mm=cap_height_mm)[0])
+            raise ValueError(
+                f"'{word.strip()}' is {width_mm:.0f} mm wide at this size; the max width is {max_width_mm:.0f} mm. "
+                "Lower the cap height or raise the max width."
+            )
+        polylines = shx.text_polylines(text, font=font, cap_height_mm=cap_height_mm, align=str(align_select.value))
         return oracle.Render(polylines=polylines, width_mm=width_mm, height_mm=height_mm, name=f"text_{font}")
 
     card_handle["handle"] = oracle.render_card(
@@ -424,7 +484,9 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
         button_label="PRINT TEXT",
         preview_slot=preview_slot,
         actions=actions,
-        too_big_advice="Lower the cap height or add line breaks.",
+        too_big_advice="Lower the cap height or the max width.",
+        # The one number a notice needs before it is printed: does the block fit the paper.
+        cost_suffix=lambda result: f". Text block {result.width_mm:.0f} x {result.height_mm:.0f} mm",
     )
     refresh()
     handle = card_handle["handle"]
