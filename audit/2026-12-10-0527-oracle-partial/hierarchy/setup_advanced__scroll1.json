@@ -1,0 +1,1759 @@
+{
+ "attributes": {
+  "bounds": "[0,0][1280,800]",
+  "text": "",
+  "clickable": "false",
+  "kind": "root",
+  "title": "Oracle Operator",
+  "page_scroll": {
+   "content_h": 800,
+   "visible_h": 800
+  },
+  "scroll_panels": [
+   {
+    "cls": "nicegui-column workspace-scroll",
+    "content_h": 1064,
+    "visible_h": 760,
+    "top": 0
+   },
+   {
+    "cls": "nicegui-column workspace-scroll gap-2",
+    "content_h": 1126,
+    "visible_h": 760,
+    "top": 366
+   }
+  ]
+ },
+ "children": [
+  {
+   "attributes": {
+    "bounds": "[0,0][1280,40]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "nicegui-row row top-bar w-full",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[10,9][78,30]",
+      "text": "ORACLE",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-title top-title",
+      "kind": "text",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(47,90,143)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 6.63
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[86,2][315,38]",
+      "text": "",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-tabs row no-wrap items-center",
+      "kind": "box"
+     },
+     "children": [
+      {
+       "attributes": {
+        "bounds": "[86,2][161,38]",
+        "text": "SETUP",
+        "clickable": "true",
+        "enabled": "true",
+        "tag": "div",
+        "cls": "q-tab relative-position self-stretch flex",
+        "kind": "leaf",
+        "fs": 14,
+        "fw": "700",
+        "color": "rgb(47,90,143)",
+        "bg": "rgb(247,248,250)",
+        "contrast": 6.63,
+        "radius": "0px",
+        "title": "",
+        "aria": ""
+       },
+       "children": []
+      },
+      {
+       "attributes": {
+        "bounds": "[161,2][244,38]",
+        "text": "CREATE",
+        "clickable": "true",
+        "enabled": "true",
+        "tag": "div",
+        "cls": "q-tab relative-position self-stretch flex",
+        "kind": "leaf",
+        "fs": 14,
+        "fw": "700",
+        "color": "rgb(28,30,33)",
+        "bg": "rgb(247,248,250)",
+        "contrast": 15.72,
+        "radius": "0px",
+        "title": "",
+        "aria": ""
+       },
+       "children": []
+      },
+      {
+       "attributes": {
+        "bounds": "[244,2][315,38]",
+        "text": "PRINT",
+        "clickable": "true",
+        "enabled": "true",
+        "tag": "div",
+        "cls": "q-tab relative-position self-stretch flex",
+        "kind": "leaf",
+        "fs": 14,
+        "fw": "700",
+        "color": "rgb(28,30,33)",
+        "bg": "rgb(247,248,250)",
+        "contrast": 15.72,
+        "radius": "0px",
+        "title": "",
+        "aria": ""
+       },
+       "children": []
+      }
+     ]
+    },
+    {
+     "attributes": {
+      "bounds": "[323,5][396,35]",
+      "text": "\u25cf IDLE",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "state-chip state-ok",
+      "kind": "text",
+      "fs": 12,
+      "fw": "700",
+      "color": "rgb(30,107,60)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 6.13
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[404,11][606,29]",
+      "text": "X 1.0 \u00b7 Y 2.0 \u00b7 Z 3.0 ZERO \u2014",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "position-readout",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[614,0][778,40]",
+      "text": "Require Firebase",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-toggle cursor-pointer no-outline row",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[879,3][976,36]",
+      "text": "STOP PRINT",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(160,34,26)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 7.22,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[984,3][1090,36]",
+      "text": "CHANGE PEN",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1122,4][1270,35]",
+      "text": "EMERGENCY STOP",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "800",
+      "color": "rgb(247,248,250)",
+      "bg": "rgb(160,34,26)",
+      "contrast": 7.22,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "attributes": {
+    "bounds": "[0,40][222,166]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-card nicegui-card oracle-card compact-card",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[13,51][87,71]",
+      "text": "Next action",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-card-title",
+      "kind": "text",
+      "fs": 13,
+      "fw": "700",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,77][209,113]",
+      "text": "Jog to the paper origin, then SET WORK ZERO below.",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,119][209,155]",
+      "text": "blockers: work zero \u00b7 queue \u00b7 print paused",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "attributes": {
+    "bounds": "[0,172][222,1104]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-card nicegui-card oracle-card compact-card",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[13,183][108,202]",
+      "text": "Manual motion",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-card-title",
+      "kind": "text",
+      "fs": 13,
+      "fw": "700",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,208][209,244]",
+      "text": "Jog is live. Step and feed apply to the next move.",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,250][109,290]",
+      "text": "Step mm 1 arrow_drop_down",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,298][109,338]",
+      "text": "Feed mm/min",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[80,344][142,378]",
+      "text": "Y-",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,382][76,416]",
+      "text": "X-",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[80,382][142,416]",
+      "text": "0",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[146,382][209,416]",
+      "text": "X+",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[80,420][142,454]",
+      "text": "Y+",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,460][76,518]",
+      "text": "HOME X",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[80,460][142,518]",
+      "text": "HOME ALL",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[146,460][209,518]",
+      "text": "HOME Y",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,522][76,580]",
+      "text": "PEN UP",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[146,522][209,580]",
+      "text": "PEN DOWN",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,586][76,620]",
+      "text": "\u2196",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(47,90,143)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 6.63,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[80,586][142,620]",
+      "text": "\u2191",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[146,586][209,620]",
+      "text": "\u2197",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,624][76,658]",
+      "text": "\u2190",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[80,624][142,658]",
+      "text": "\u2022",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[146,624][209,658]",
+      "text": "\u2192",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,662][76,696]",
+      "text": "\u2199",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[80,662][142,696]",
+      "text": "\u2193",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[146,662][209,696]",
+      "text": "\u2198",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,702][209,736]",
+      "text": "SET WORK ZERO",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(160,34,26)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 7.22,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,742][69,760]",
+      "text": "Not ready",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper path-label",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[13,766][193,1093]",
+      "text": "",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "svg",
+      "cls": "",
+      "kind": "box"
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "attributes": {
+    "bounds": "[238,-278][1272,722]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-card nicegui-card oracle-card compact-card",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[251,-18][1259,22]",
+      "text": "Auto density strength",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,29][291,44]",
+      "text": "Clamp",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-micro-label",
+      "kind": "text",
+      "fs": 10,
+      "fw": "700",
+      "color": "rgb(92,97,103)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 5.88
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[299,28][374,46]",
+      "text": "0.25 to 3 mm",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,52][751,92]",
+      "text": "Finest allowed spacing",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[759,52][1259,92]",
+      "text": "Coarsest allowed spacing",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,98][1259,138]",
+      "text": "Send to FluidNC Row at a time arrow_drop_down",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,144][363,164]",
+      "text": "Filters / markers",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "text-sm font-bold",
+      "kind": "text",
+      "fs": 14,
+      "fw": "700",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,170][742,206]",
+      "text": "Display filters affect preview immediately. Print filters apply from the next row, never m",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,212][740,230]",
+      "text": "Preview hides cells on screen only. Print selects claimable job origins; filler always fil",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,236][584,251]",
+      "text": "Origin",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-micro-label",
+      "kind": "text",
+      "fs": 10,
+      "fw": "700",
+      "color": "rgb(92,97,103)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 5.88
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[588,236][922,251]",
+      "text": "Preview",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-micro-label",
+      "kind": "text",
+      "fs": 10,
+      "fw": "700",
+      "color": "rgb(92,97,103)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 5.88
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[926,236][1259,251]",
+      "text": "Print",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-micro-label",
+      "kind": "text",
+      "fs": 10,
+      "fw": "700",
+      "color": "rgb(92,97,103)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 5.88
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,255][584,275]",
+      "text": "Real Mac mini",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "text-xs",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[588,255][922,275]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[926,255][1259,275]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,279][584,299]",
+      "text": "Test MacBook",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "text-xs",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[588,279][922,299]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[926,279][1259,299]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,303][584,323]",
+      "text": "Test Mac mini",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "text-xs",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[588,303][922,323]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[926,303][1259,323]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,327][584,347]",
+      "text": "Filler MacBook",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "text-xs",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[588,327][922,347]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[926,327][1259,347]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,351][584,371]",
+      "text": "Unknown",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "text-xs",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[588,351][922,371]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[926,351][1259,371]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-checkbox cursor-pointer no-outline row",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,377][417,397]",
+      "text": "Symbol scale correction",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "text-sm font-bold",
+      "kind": "text",
+      "fs": 14,
+      "fw": "700",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,403][656,421]",
+      "text": "Global scale multiplies every per-symbol scale, on screen and on paper.",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,427][716,445]",
+      "text": "Random coarse/fine scale the organic layout scatter on paper. 35 / 0 = as shipped.",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,462][386,480]",
+      "text": "Random coarse",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[394,463][1105,479]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-slider q-slider--h q-slider--inactive inline",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1113,451][1187,491]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1195,455][1223,487]",
+      "text": "-",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1231,455][1259,487]",
+      "text": "+",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,508][386,526]",
+      "text": "Random fine",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[394,509][1105,525]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-slider q-slider--h q-slider--inactive inline",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1113,497][1187,537]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1195,501][1223,533]",
+      "text": "-",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1231,501][1259,533]",
+      "text": "+",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,554][386,572]",
+      "text": "Global scale",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[394,555][1105,571]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-slider q-slider--h q-slider--inactive inline",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1113,543][1187,583]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1195,547][1223,579]",
+      "text": "-",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1231,547][1259,579]",
+      "text": "+",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,589][742,625]",
+      "text": "Double-click any scale slider to reset it to 1.0. Scale changes are applied and saved imme",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,631][459,671]",
+      "text": "Symbol arrow_drop_down",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[251,682][386,700]",
+      "text": "20260416_213514_plot",
+      "clickable": "false",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "oracle-helper",
+      "kind": "text",
+      "fs": 12,
+      "fw": "400",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[394,683][1105,699]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-slider q-slider--h q-slider--inactive inline",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1113,671][1187,711]",
+      "text": "",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "label",
+      "cls": "q-field row no-wrap items-start",
+      "kind": "leaf",
+      "radius": "0px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1195,675][1223,707]",
+      "text": "-",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    },
+    {
+     "attributes": {
+      "bounds": "[1231,675][1259,707]",
+      "text": "+",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "button",
+      "cls": "q-btn q-btn-item non-selectable no-outline",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "500",
+      "color": "rgb(68,72,77)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 8.67,
+      "radius": "6px",
+      "title": "",
+      "aria": ""
+     },
+     "children": []
+    }
+   ]
+  },
+  {
+   "attributes": {
+    "bounds": "[238,730][1272,800]",
+    "text": "",
+    "clickable": "false",
+    "enabled": "true",
+    "tag": "div",
+    "cls": "q-expansion-item q-item-type q-expansion-item--collapsed q-expansion-item--standard",
+    "kind": "box"
+   },
+   "children": [
+    {
+     "attributes": {
+      "bounds": "[251,741][1259,789]",
+      "text": "build Diagnostics keyboard_arrow_down",
+      "clickable": "true",
+      "enabled": "true",
+      "tag": "div",
+      "cls": "q-item q-item-type row no-wrap",
+      "kind": "leaf",
+      "fs": 14,
+      "fw": "400",
+      "color": "rgb(28,30,33)",
+      "bg": "rgb(247,248,250)",
+      "contrast": 15.72,
+      "radius": "0px",
+      "title": "",
+      "aria": "Expand \"Diagnostics\""
+     },
+     "children": []
+    }
+   ]
+  }
+ ]
+}
