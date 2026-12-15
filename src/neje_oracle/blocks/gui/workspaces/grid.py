@@ -20,6 +20,8 @@ from typing import Any
 
 from nicegui import background_tasks, ui
 
+from nejedraw_common.gui_settings import GUI_DEFAULTS
+
 from ....blocks.imaging.modes import MODES, Polylines, polylines_to_svg
 from ....blocks.imaging.sheet import (
     GRID_LABEL_MM,
@@ -300,6 +302,9 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None, eager: bool = Fa
         def set_setting(key: str, value: Any) -> None:
             if getattr(settings, key) != value:
                 setattr(settings, key, value)
+                # Saved at once: these controls live only on settings, so before this a GRID
+                # change survived a restart only if some other control happened to save.
+                ctx.save_settings()
                 update()
 
         size_select = select(
@@ -329,12 +334,12 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None, eager: bool = Fa
             "grid_width_mm",
             label="Width mm",
             value=float(settings.grid_width_mm),
-            default=240.0,
+            default=GUI_DEFAULTS["grid_width_mm"],
             min_value=10,
             step=10,
             width_class="w-36",
             tooltip="The grid is a square this wide. Its footprint on the canvas shows under the jog pad.",
-            on_change=lambda: set_setting("grid_width_mm", float(ctx.fields["grid_width_mm"].value or 240.0)),
+            on_change=lambda: set_setting("grid_width_mm", float(ctx.fields["grid_width_mm"].value or GUI_DEFAULTS["grid_width_mm"])),
         )
         number_control(
             ctx.fields,

@@ -1546,3 +1546,22 @@ def test_fields_that_redraw_as_they_are_typed_wait_for_the_typing_to_pause(monke
     # A field committed on blur reads its value when Enter is pressed: a pause there would hand
     # the Enter the value from before the typing.
     assert "debounce" not in ctx.fields["z_top_soft_us"].props
+
+
+def test_grid_width_is_saved_when_it_changes_and_its_default_fits_a4(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-12-13 handoff: GRID's width lived only in memory until some other control saved,
+    and its 240 mm default did not fit A4 at the operator's work zero (X105, top centre)."""
+    import json  # noqa: PLC0415
+
+    from neje_oracle.blocks.gui.support import default_gui_settings_path  # noqa: PLC0415
+    from neje_oracle.blocks.gui.workspaces import grid as grid_workspace  # noqa: PLC0415
+
+    assert GuiSettings().grid_width_mm <= 210.0
+    ctx = _new_ctx(monkeypatch)
+    with ui.column():
+        grid_workspace.build_section(ctx)
+
+    ctx.fields["grid_width_mm"].value = 150.0
+    saved = json.loads(default_gui_settings_path().read_text(encoding="utf-8"))
+    assert ctx.settings.grid_width_mm == 150.0
+    assert saved["grid_width_mm"] == 150.0

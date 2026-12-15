@@ -101,6 +101,7 @@ class GuiDefaults(TypedDict):
     motif_cell_mm: float
     motif_despeckle_mm: float
     motif_simplify_mm: float
+    grid_width_mm: float
 
 
 type NumericGuiDefaultKey = Literal[
@@ -277,6 +278,7 @@ GUI_DEFAULTS: GuiDefaults = {
     "motif_cell_mm": 0.8,
     "motif_despeckle_mm": 1.5,
     "motif_simplify_mm": 0.4,
+    "grid_width_mm": 200.0,
 }
 
 
@@ -399,8 +401,9 @@ class GuiSettings:
     # a tighter default would clamp the solve back to its floor on an ordinary sheet.
     grid_time_budget_min: float = 180.0
     grid_labels: bool = True
-    # The grid sheet is a square this wide; 240 leaves room on the 255 mm canvas.
-    grid_width_mm: float = 240.0
+    # The grid sheet is a square this wide. 200 fits an A4 sheet across (210 mm) with the
+    # anchor at the top centre and work zero at X105; 240 did not, and PRINT refused it.
+    grid_width_mm: float = GUI_DEFAULTS["grid_width_mm"]
     grid_cell_modes: list[str] = field(default_factory=list)
     # CREATE > TEXT. The notice being written survives a reload: it was retyped after every restart.
     # SIMPLEX: one of the three fonts that draw accents and Cyrillic (plotter_core.text.shx).
