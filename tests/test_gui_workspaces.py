@@ -1105,3 +1105,26 @@ def test_grid_cell_modes_keep_their_position_across_size_changes() -> None:
     names = list(MODES)
     settings.grid_size = 2
     assert grid_workspace.active_modes(settings) == [names[0], names[1], names[n], names[n + 1]]
+
+
+def test_qr_section_renders_the_settings_text_and_rerenders_on_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    from neje_oracle.blocks.gui import ui as oracle
+    from neje_oracle.blocks.gui.workspaces import qr as qr_workspace
+
+    ctx = _new_ctx(monkeypatch)
+    handles: list[oracle.RenderCard] = []
+    real_render_card = oracle.render_card
+    monkeypatch.setattr(oracle, "render_card", lambda *a, **k: handles.append(real_render_card(*a, **k)) or handles[-1])
+    with ui.column():
+        section = qr_workspace.build_section(ctx)
+    assert section.print_label == "PRINT QR"
+    first = handles[0].svg
+    assert "<svg" in first and handles[0].name == "qr"
+
+    ctx.settings.qr_text = "hello"
+    section.refresh()
+    assert "<svg" in handles[0].svg and handles[0].svg != first
+
+    ctx.settings.qr_text = ""
+    section.refresh()
+    assert handles[0].svg == ""

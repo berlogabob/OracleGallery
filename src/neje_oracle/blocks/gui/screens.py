@@ -39,7 +39,7 @@ from .ui import (
     safe_action_button,
     section_title,
 )
-from .workspaces import calibration, connection, generative, grid, image, tests, texture, work
+from .workspaces import calibration, connection, generative, grid, image, qr, tests, texture, work
 
 
 def _legend_dialog() -> ui.dialog:
@@ -139,6 +139,7 @@ def build_create(ctx: GuiContext) -> None:
                 "text": "TEXT",
                 "sheet": "SHEET",
                 "grid": "GRID",
+                "qr": "QR",
                 "motif": "MOTIF",
             },
             value="sketch",
@@ -194,6 +195,10 @@ def build_create(ctx: GuiContext) -> None:
         canvas, panel = pane("grid")
         with panel:
             strip["grid"] = grid.build_section(ctx, preview_slot=canvas)
+
+        canvas, panel = pane("qr")
+        with panel:
+            strip["qr"] = qr.build_section(ctx, preview_slot=canvas)
 
         # The one print strip: every source that prints, prints here, exactly one way.
         def _active() -> Section:

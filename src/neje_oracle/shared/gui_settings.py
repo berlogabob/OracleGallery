@@ -375,6 +375,13 @@ class GuiSettings:
     grid_time_budget_min: float = 180.0
     grid_labels: bool = True
     grid_cell_modes: list[str] = field(default_factory=list)
+    # CREATE -> QR. Written straight onto settings like GRID. qr_size_mm is the code edge to
+    # edge; the quiet zone (qr_border modules) is extra blank paper around it.
+    qr_text: str = "https://berlogabob.github.io/OracleGallery/"
+    qr_size_mm: float = 40.0
+    qr_style: str = "fill"
+    qr_error_correction: str = "M"
+    qr_border: int = 4
 
     def apply_system_mode(self) -> None:
         policy = mode_policy(self.system_mode)
