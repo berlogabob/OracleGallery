@@ -598,7 +598,10 @@ class GuiContext:
         cost the rest of the night. RESUME re-runs the full preflight (board Idle, travel).
         """
         line = paused.get("done", paused.get("sent"))
-        with ui.dialog().props("persistent") as dialog, card("PRINT FAILED", f"{reason.rstrip('.')}. Resume from line {line}?"):
+        with (
+            ui.dialog().props("persistent") as dialog,
+            card("PRINT FAILED", f"{reason.rstrip('.')}. Resume from line {line}?"),
+        ):
 
             async def resume() -> None:
                 dialog.close()

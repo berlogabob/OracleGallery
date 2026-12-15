@@ -170,7 +170,6 @@ def sheet_minutes(
     return (xy_seconds + pen_seconds) / 60.0
 
 
-
 def estimate_svg_seconds(
     settings: GuiSettings, plotter_settings: PlotterSettings, svg_bytes: bytes
 ) -> tuple[float, float]:

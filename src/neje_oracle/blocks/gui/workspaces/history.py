@@ -48,7 +48,9 @@ def print_history(db_path: Path, spool_root: Path, limit: int = 20) -> list[Hist
 
 def build(ctx: GuiContext) -> ui.card:
     settings = ctx.supervisor.plotter_settings
-    with card("Recent prints", "Newest first. REPRINT prints the same drawing with today's settings.", compact=True) as root:
+    with card(
+        "Recent prints", "Newest first. REPRINT prints the same drawing with today's settings.", compact=True
+    ) as root:
         box = ui.column()
 
         def repaint() -> None:

@@ -1378,7 +1378,9 @@ def _build_motif_card(
             # write it under the new name.
             MOTIF_STATE["svg"] = ""
             if not STATE["bytes"]:
-                preview.content = oracle.preview_message("Upload a picture on IMAGE, crop it to one motif, then trace it here.")
+                preview.content = oracle.preview_message(
+                    "Upload a picture on IMAGE, crop it to one motif, then trace it here."
+                )
                 preview.update()
                 status_label.set_text("Upload a picture on IMAGE to begin")
                 return

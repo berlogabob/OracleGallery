@@ -1311,13 +1311,19 @@ def test_print_history_names_each_job_and_finds_its_drawing(tmp_path: Path) -> N
     (tmp_path / "uploaded_svg" / "testsvg_20261209_161359_041235_rings.svg").write_text("<svg/>", encoding="utf-8")
     store = PlotterStore(tmp_path / "plotter.sqlite3")
     store.record_job_status("testsvg_20261209_161359", PlotStatus.FAILED, "testsvg_20261209_161359", "Timed out")
-    store.record_job_status("testsvg_20261209_161359__from2186", PlotStatus.PRINTED, "testsvg_20261209_161359__from2186")
+    store.record_job_status(
+        "testsvg_20261209_161359__from2186", PlotStatus.PRINTED, "testsvg_20261209_161359__from2186"
+    )
     store.record_job_status("testsvg_20260101_000000", PlotStatus.PRINTED, "testsvg_20260101_000000")
     store.record_job_status("frame_trace", PlotStatus.PRINTED, "frame_trace")
 
     rows = print_history(tmp_path / "plotter.sqlite3", tmp_path)
 
-    assert [row.name for row in rows] == ["testsvg_20260101_000000", "041235_rings (resumed from line 2186)", "041235_rings"]
+    assert [row.name for row in rows] == [
+        "testsvg_20260101_000000",
+        "041235_rings (resumed from line 2186)",
+        "041235_rings",
+    ]
     assert rows[2].error == "Timed out" and rows[2].svg is not None
     assert rows[0].svg is None  # pruned from the spool: no REPRINT
 

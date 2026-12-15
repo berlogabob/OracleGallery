@@ -1235,7 +1235,9 @@ def test_a_second_print_is_refused_while_one_runs(tmp_path: Path) -> None:
     class StartsAnother(DryTransport):
         def send(self, *, sheet_id, **_kwargs):  # type: ignore[no-untyped-def]
             nested.append(
-                supervisor.print_gcode_file(_gcode_file(tmp_path), label="again", gui_settings=GuiSettings(), preflight=False)
+                supervisor.print_gcode_file(
+                    _gcode_file(tmp_path), label="again", gui_settings=GuiSettings(), preflight=False
+                )
             )
             return self.settings.spool_root / f"{sheet_id}.gcode"
 
@@ -1281,7 +1283,11 @@ def test_a_move_with_its_own_stop_leaves_the_paused_print_alone(tmp_path: Path) 
     supervisor.paused_print_path.write_text('{"sheet_id": "job", "sent": 2}', encoding="utf-8")
 
     supervisor.print_gcode_file(
-        _gcode_file(tmp_path), label="frame home", gui_settings=GuiSettings(), preflight=False, should_stop=lambda: False
+        _gcode_file(tmp_path),
+        label="frame home",
+        gui_settings=GuiSettings(),
+        preflight=False,
+        should_stop=lambda: False,
     )
 
     assert supervisor.paused_print_path.exists()
