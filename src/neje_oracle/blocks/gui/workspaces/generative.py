@@ -386,6 +386,10 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
         setattr(settings, name, value)
         refresh()
 
+    def keep_and_save(name: str, value: object) -> None:
+        keep(name, value)
+        ctx.save_settings()
+
     def text_controls() -> None:
         nonlocal font_select, align_select, text_input
         font_select = (
@@ -393,7 +397,7 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
                 _font_options(fonts),
                 value=settings.text_font if settings.text_font in fonts else fonts[0],
                 label="Font",
-                on_change=lambda event: (keep("text_font", str(event.value)), ctx.save_settings()),
+                on_change=lambda event: keep_and_save("text_font", str(event.value)),
             )
             .props("dense outlined options-html")
             .classes("w-full")
@@ -434,7 +438,7 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
                 {"left": "Left", "center": "Centre", "right": "Right"},
                 value=settings.text_align if settings.text_align in ("left", "center", "right") else "left",
                 label="Align",
-                on_change=lambda event: (keep("text_align", str(event.value)), ctx.save_settings()),
+                on_change=lambda event: keep_and_save("text_align", str(event.value)),
             )
         # rows, not autogrow: Quasar measures autogrow while this pane is still hidden, so the field
         # came up one line high with its label over the text (audit 2026-12-10 F-013).

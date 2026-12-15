@@ -312,7 +312,8 @@ class GuiContext:
         self._refusals: list[Any] = []  # persistent refusal toasts still on screen
         self._probed = False  # no answer from the board yet, online or offline: the chip says CONNECTING
         self._board_values: dict[str, float] = {}  # controller settings as last read, to tell what a write changes
-        self.recovery_buttons: dict[str, Any] = {}  # board state -> the SETUP > MACHINE button that clears it
+        # board states -> the SETUP > MACHINE button that clears them
+        self.recovery_buttons: dict[tuple[str, ...], Any] = {}
         self.workspace_tabs: Any = None
 
     # ---- settings persistence -------------------------------------------------

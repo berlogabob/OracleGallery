@@ -19,6 +19,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: "stable"
+          # Pinned: 3.50 deprecates package:flutter/material.dart in favour of material_ui,
+          # and analyze fails on that info in every file. Unpin after moving to material_ui.
+          flutter-version: "3.47.9"
 
       - name: Install dependencies
         working-directory: public_gallery
