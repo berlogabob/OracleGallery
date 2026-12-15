@@ -339,7 +339,9 @@ def build_section(ctx: GuiContext, *, preview_slot: Any = None, eager: bool = Fa
             step=10,
             width_class="w-36",
             tooltip="The grid is a square this wide. Its footprint on the canvas shows under the jog pad.",
-            on_change=lambda: set_setting("grid_width_mm", float(ctx.fields["grid_width_mm"].value or GUI_DEFAULTS["grid_width_mm"])),
+            on_change=lambda: set_setting(
+                "grid_width_mm", float(ctx.fields["grid_width_mm"].value or GUI_DEFAULTS["grid_width_mm"])
+            ),
         )
         number_control(
             ctx.fields,

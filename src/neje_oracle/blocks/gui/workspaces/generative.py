@@ -416,8 +416,12 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
                     label,
                     value=last[key],
                     step=step,
-                    validation={f"{limits[0]:g} to {limits[1]:g} mm": lambda value, limits=limits: _within(limits, value)},
-                    on_change=lambda event, key=key, name=name, limits=limits: size_changed(key, name, limits, event.value),
+                    validation={
+                        f"{limits[0]:g} to {limits[1]:g} mm": lambda value, limits=limits: _within(limits, value)
+                    },
+                    on_change=lambda event, key=key, name=name, limits=limits: size_changed(
+                        key, name, limits, event.value
+                    ),
                 )
                 .props("dense outlined")
                 .classes("w-32")
@@ -444,7 +448,9 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
         # came up one line high with its label over the text (audit 2026-12-10 F-013).
         text_input = (
             ui.textarea(
-                "Text", value=settings.text_content, on_change=lambda event: keep("text_content", str(event.value or ""))
+                "Text",
+                value=settings.text_content,
+                on_change=lambda event: keep("text_content", str(event.value or "")),
             )
             .props("dense outlined rows=6")
             .classes("w-full")
@@ -471,7 +477,9 @@ def build_text(ctx: GuiContext, preview_slot: object = None, *, actions: bool = 
         width_mm, height_mm = shx.text_extents(text, font=font, cap_height_mm=cap_height_mm)
         if width_mm > max_width_mm + 0.5:
             # Only a single word can still be too wide after wrapping: name it.
-            word = max(text.split("\n"), key=lambda line: shx.text_extents(line, font=font, cap_height_mm=cap_height_mm)[0])
+            word = max(
+                text.split("\n"), key=lambda line: shx.text_extents(line, font=font, cap_height_mm=cap_height_mm)[0]
+            )
             raise ValueError(
                 f"'{word.strip()}' is {width_mm:.0f} mm wide at this size; the max width is {max_width_mm:.0f} mm. "
                 "Lower the cap height or raise the max width."

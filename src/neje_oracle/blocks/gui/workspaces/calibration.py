@@ -847,7 +847,10 @@ def _build_z_tune_card(ctx: GuiContext) -> None:
                 "Move to the saved Pen load position. Put the calibration plate down first; keep the canvas clear."
             )
         with toolbar(full_width=True):
-            for label, sign, effect in (("PEN-UP LOWER", -1, "shorter, faster"), ("PEN-UP HIGHER", 1, "more clearance")):
+            for label, sign, effect in (
+                ("PEN-UP LOWER", -1, "shorter, faster"),
+                ("PEN-UP HIGHER", 1, "more clearance"),
+            ):
                 ctx.only_while_drawing(
                     safe_action_button(label, lambda sign=sign: ctx.nudge_pen_up(sign)).tooltip(
                         f"Only while a drawing prints. Moves pen-up one Z step: lifts get {effect}."

@@ -244,7 +244,9 @@ def build_create(ctx: GuiContext) -> None:
 
             ctx.lock_while_printing(trace_button, during_trace=False, ready=has_drawing)
             loop_box = (
-                toggle_switch("LOOP")  # a switch like every other setting; it was the one checkbox (audit 2026-12-10 F-025)
+                toggle_switch(
+                    "LOOP"
+                )  # a switch like every other setting; it was the one checkbox (audit 2026-12-10 F-025)
                 .bind_value(ctx, "frame_loop")
                 .tooltip("TRACE FRAME keeps circling the drawing until STOP or PRINT.")
             )

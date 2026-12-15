@@ -61,7 +61,9 @@ def _next_action(ctx: GuiContext) -> None:
 
 
 def _jog_and_zero(ctx: GuiContext) -> None:
-    lock = ctx.lock_while_printing  # refused after the press before; now disabled for the print (audit 2026-12-10 F-017)
+    lock = (
+        ctx.lock_while_printing
+    )  # refused after the press before; now disabled for the print (audit 2026-12-10 F-017)
     with card("Manual motion", compact=True):
         ctx.ready_labels["motion_hint"] = helper_text("—")
         with ui.row().classes("gap-2 items-end"):
