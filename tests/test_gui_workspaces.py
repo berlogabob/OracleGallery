@@ -20,6 +20,7 @@ same sandbox: it is a read-only bundled asset root.
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import io
 import math
@@ -1218,6 +1219,45 @@ def test_image_size_fields_keep_the_pictures_proportions(monkeypatch: pytest.Mon
         assert (ctx.settings.image_width_mm, ctx.settings.image_height_mm) == pytest.approx((40.0, 60.0))
         # the size line follows the fields: a swallowed refresh once left it on the old size
         assert ctx.live_labels["image_size"].text.startswith("Drawing: 40 x 60 mm")
+    finally:
+        image_workspace.STATE.clear()
+        image_workspace.STATE.update(previous)
+
+
+# The size change also schedules the real refresh; asyncio.run ends before it runs, which is fine here.
+@pytest.mark.filterwarnings("ignore:coroutine .*_refresh_preview. was never awaited:RuntimeWarning")
+def test_print_right_after_a_size_change_prints_the_new_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """In the running app a size change only starts the render after the picture's aspect is
+    measured off the loop. PRINT pressed in that gap sent the previous drawing: the fields
+    said 60 mm wide and the plotter drew 150."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (60, 40), color=(90, 90, 90)).save(buffer, format="PNG")  # 3:2 landscape
+    ctx = _new_ctx(monkeypatch)
+    ctx.settings.image_mode = "halftone"
+    ctx.settings.image_width_mm = 150.0
+    ctx.settings.image_height_mm = 100.0
+    ctx.settings.image_cell_mm = 5.0
+    sent: list[bytes] = []
+
+    async def capture(svg_bytes: bytes, name: str) -> bool:
+        sent.append(svg_bytes)
+        return True
+
+    ctx.print_svg_payload = capture  # type: ignore[method-assign]
+    previous = dict(image_workspace.STATE)
+    try:
+        image_workspace.STATE.update({"name": "landscape.png", "bytes": buffer.getvalue()})
+        with ui.column():
+            sections = image_workspace.build_sections(ctx)
+        assert 'width="150mm"' in image_workspace.STATE["svg"]
+
+        async def type_then_print() -> None:
+            ctx.fields["image_width_mm"].set_value(60.0)
+            await sections["image"].print()
+
+        asyncio.run(type_then_print())
+        assert len(sent) == 1
+        assert b'width="60mm" height="40mm"' in sent[0], sent[0][:160]
     finally:
         image_workspace.STATE.clear()
         image_workspace.STATE.update(previous)

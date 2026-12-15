@@ -519,6 +519,13 @@ def build_sections(
         if not _loop_running():
             size_then_render(picture_aspect())  # headless build and tests
             return
+        # The new size is already in STATE, but the render only starts once the aspect is
+        # measured, off the loop. PRINT pressed in that gap found the previous drawing still
+        # armed and not busy, and sent it: the fields read 60 mm and the paper got 150.
+        # Dropping it here makes PRINT render the current knobs itself.
+        if (handle := card_handle.get("handle")) is not None:
+            STATE["svg"] = ""
+            handle.invalidate()
         background_tasks.create(_refresh_preview())
 
     async def _refresh_preview() -> None:
