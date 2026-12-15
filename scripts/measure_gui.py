@@ -144,6 +144,18 @@ def _boot_sandbox_gui(sandbox: Path) -> subprocess.Popen[bytes]:
         NEJE_ORACLE_RUNTIME_DB_PATH=str(sandbox / "runtime" / "oracle_runtime.sqlite3"),
         NEJE_ORACLE_LOGS_ROOT=str(sandbox / "logs"),
         NEJE_GUI_SETTINGS_PATH=str(sandbox / "runtime" / "gui_settings.json"),
+        # Without these the sandbox read the real board address and Firebase project from .env
+        # (it only fills unset variables), and a failed probe could scan the subnet and adopt the
+        # live FluidNC (audit 2026-12-10 recommendation 9). Port 9 on loopback answers nothing.
+        NEJE_PLOTTER_FLUIDNC_HOST="127.0.0.1",
+        NEJE_PLOTTER_FLUIDNC_TELNET_HOST="127.0.0.1",
+        NEJE_PLOTTER_FLUIDNC_PORT="9",
+        NEJE_PLOTTER_FLUIDNC_TELNET_PORT="9",
+        NEJE_PLOTTER_FLUIDNC_HTTP_URL="",
+        NEJE_PLOTTER_DRY_RUN="1",
+        NEJE_FIREBASE_PROJECT_ID="",
+        FIREBASE_PROJECT_ID="",
+        NEJE_FIREBASE_CREDENTIALS=str(sandbox / "no-firebase-key.json"),
     )
     log = (sandbox / "gui.log").open("wb")
     proc = subprocess.Popen(["uv", "run", "neje-gui"], cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT)

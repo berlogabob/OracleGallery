@@ -64,7 +64,7 @@ def _jog_and_zero(ctx: GuiContext) -> None:
     lock = ctx.lock_while_printing  # refused after the press before; now disabled for the print (audit 2026-12-10 F-017)
     with card("Manual motion", compact=True):
         ctx.ready_labels["motion_hint"] = helper_text("—")
-        with ui.row().classes("gap-2 items-end"):
+        with ui.row().classes("gap-2 items-end w-full no-wrap"):
             ctx.fields["jog_step"] = (
                 ui.select(
                     {1.0: "1", 5.0: "5", 10.0: "10", 25.0: "25", 50.0: "50", 100.0: "100"},
@@ -75,7 +75,8 @@ def _jog_and_zero(ctx: GuiContext) -> None:
                 .classes("w-24")
             )
             ctx.fields["jog_feed"] = (
-                number_field("Feed", value=1000, min=1, step=100).props("dense outlined suffix=mm/min").classes("w-28")
+                # The unit in the label: as a suffix it took 58 of the field's 88 px and left '100(' of 1000.
+                number_field("Feed mm/min", value=1000, min=1, step=100).props("dense outlined").classes("rail-feed")
             )
         # A real cross. The middle cell used to hold Y-, which put the two Y buttons on the
         # same row as X- and X+ and left the pad reading as four scattered buttons.
@@ -112,6 +113,11 @@ def _jog_and_zero(ctx: GuiContext) -> None:
                 button.props(remove="color outline").props("flat")
             anchor_buttons[anchor].props(remove="flat").props("color=primary outline")
             ctx.refresh_canvas_map()
+            # The travel preview's start ring and first pen-up line sit on the anchor point. Only cards
+            # that show travel and have a drawing: a hidden trace re-run costs seconds of CPU for nothing.
+            for handle in ctx.render_cards:
+                if handle.svg and handle.travel is not None and handle.travel.value:
+                    handle.refresh()
 
         micro_label("Anchor of the drawing").tooltip(  # one line: two put the rail past an 800px window
             "The point of the drawing that lands on work zero."

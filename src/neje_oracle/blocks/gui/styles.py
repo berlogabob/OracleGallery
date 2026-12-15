@@ -208,6 +208,10 @@ __TOKENS_PLACEHOLDER__
   .oracle-upload { border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--radius-md); background: var(--surface); }
   .oracle-upload .q-uploader__header { background: var(--sunken); color: var(--text-mid); }
   .oracle-upload .q-uploader__list:empty { display: none; }
+  /* Quasar's '0.0B / 0.00%' byte counter is noise before a file is chosen and after it converts. */
+  .oracle-upload .q-uploader__subtitle { display: none; }
+  /* Feed takes what Step leaves of the rail row (critique 2026-12-15). */
+  .rail-feed { flex: 1 1 0; min-width: 0; }
   .path-label { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tight-slider .q-slider { min-height: 28px; }
   .warning-banner { background: var(--warn-wash); border: 1px solid var(--warn); border-radius: var(--radius-md); color: var(--warn); padding: 6px 8px; font-size: var(--type-sm); }
