@@ -505,3 +505,14 @@ def test_spiral_band_edges_keep_even_spacing() -> None:
         gaps.extend(np.diff(hits))
     assert min(gaps) > 0.75, f"turns crowd at a band edge: {min(gaps):.2f} mm"
     assert max(gaps) < 1.25, f"turns pair up at a band edge: {max(gaps):.2f} mm"
+
+
+def test_travel_preview_starts_at_work_zero_and_keeps_the_start_ring_in_view() -> None:
+    """The ring marks where the pen stands at the start: the anchor point, not always the frame's
+    corner. The viewBox reaches past the frame so the ring on an edge is not cut in half."""
+    polylines = [[(10.0, 5.0), (30.0, 5.0)]]
+    centred = travel_preview_svg(polylines, width_mm=40, height_mm=20, start=(20.0, 10.0))
+
+    assert '<circle cx="20.00" cy="10.00"' in centred
+    assert 'x1="20.00" y1="10.00" x2="10.00" y2="5.00"' in centred
+    assert 'viewBox="-1.5 -1.5 43 23"' in travel_preview_svg(polylines, width_mm=40, height_mm=20)

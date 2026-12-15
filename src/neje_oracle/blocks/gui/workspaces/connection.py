@@ -77,8 +77,8 @@ def build(ctx: GuiContext) -> None:
             )
             with toolbar():
                 for name, label in (
-                    ("x_accel", "X accel mm/s^2"),
-                    ("y_accel", "Y accel mm/s^2"),
+                    ("x_accel", "X accel mm/s²"),
+                    ("y_accel", "Y accel mm/s²"),
                     ("x_travel", "X max travel mm"),
                     ("y_travel", "Y max travel mm"),
                 ):

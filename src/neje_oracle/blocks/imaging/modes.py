@@ -1535,7 +1535,16 @@ def polylines_to_svg(
     return "\n".join(lines)
 
 
-def travel_preview_svg(polylines: Polylines, *, width_mm: float, height_mm: float) -> str:
+_START_RING_MARGIN_MM = 1.5
+
+
+def travel_preview_svg(
+    polylines: Polylines,
+    *,
+    width_mm: float,
+    height_mm: float,
+    start: tuple[float, float] = (0.0, 0.0),
+) -> str:
     """Screen-only preview: ink in black, pen-up travel in red, start dot at the origin.
 
     Never send this to the plotter — the travel hairlines are real <polyline> elements and
@@ -1544,14 +1553,21 @@ def travel_preview_svg(polylines: Polylines, *, width_mm: float, height_mm: floa
     The travel is derived from the polylines themselves, not from generated G-code, so the
     preview costs nothing and needs no spool file: the pen goes from the end of one stroke
     to the start of the next, which is exactly what travel_length_mm already measures.
+
+    `start` is where the pen stands when the print begins: work zero, i.e. the anchor point of
+    the strokes (direct_svg.anchor_offset). The ring sat on the frame's corner for every anchor.
     """
+    # The start ring (r 1.2 + half its stroke) sits on the origin; a viewBox that starts at 0 cut
+    # half of it off, and the fitted preview has no room past the SVG's own box (critique 2026-12-15).
+    m = _START_RING_MARGIN_MM
     parts = [
         '<svg xmlns="http://www.w3.org/2000/svg" '
-        f'viewBox="0 0 {width_mm:g} {height_mm:g}" width="{width_mm:g}mm" height="{height_mm:g}mm">',
+        f'viewBox="{-m:g} {-m:g} {width_mm + 2 * m:g} {height_mm + 2 * m:g}" '
+        f'width="{width_mm:g}mm" height="{height_mm:g}mm">',
         f'<rect x="0" y="0" width="{width_mm:g}" height="{height_mm:g}" fill="none" '
         'stroke="#dac9ad" stroke-width="0.4"/>',
     ]
-    previous: tuple[float, float] | None = (0.0, 0.0)
+    previous: tuple[float, float] | None = start
     for polyline in polylines:
         if not polyline:
             continue
@@ -1567,7 +1583,9 @@ def travel_preview_svg(polylines: Polylines, *, width_mm: float, height_mm: floa
         'fill="none" stroke="black" stroke-width="0.3"/>'
         for polyline in polylines
     )
-    parts.append('<circle cx="0" cy="0" r="1.2" fill="none" stroke="#c0392b" stroke-width="0.4"/>')
+    parts.append(
+        f'<circle cx="{start[0]:.2f}" cy="{start[1]:.2f}" r="1.2" fill="none" stroke="#c0392b" stroke-width="0.4"/>'
+    )
     parts.append("</svg>")
     return "\n".join(parts)
 
