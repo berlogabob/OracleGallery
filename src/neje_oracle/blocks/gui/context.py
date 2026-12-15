@@ -266,6 +266,7 @@ class GuiContext:
         self._machine_xy: tuple[float, float] | None = None
         self._work_offset: tuple[float, float] | None = None
         self.canvas_map: Any = None
+        self.render_cards: list[Any] = []  # every CREATE render card (ui.RenderCard), registered as built
         # W x H of the strokes the active CREATE pane last rendered; drawn on the canvas map.
         self.drawing_mm: tuple[float, float] | None = None
         self._position_poll_busy = False
@@ -578,12 +579,23 @@ class GuiContext:
                 await self._pen_change_dialog()
                 return True
         ok = state.status == ComponentStatus.STOPPED
+        paused = None if ok or state.status != ComponentStatus.ERROR else self.supervisor.paused_print()
+        # Why a print or a resume did not finish, with its reason: task_fail alone could not turn
+        # the plotter-only questions of the audit (F-004 e-stop recovery, F-006 resume refusal)
+        # into counts from real prints (audit 2026-12-10 recommendation 10).
+        telemetry.log_event(
+            "print_outcome",
+            task=getattr(start, "__name__", str(start)),
+            outcome="finished" if ok else "failed" if paused is not None else "refused" if mine else "refused_busy",
+            reason="" if ok else str(state.last_error or state.message)[:200],
+            resume_line=None if paused is None else paused.get("done", paused.get("sent")),
+        )
         if ok:
             # A stream only returns after the board reported Idle. Without this the chip kept the last
             # state polled during the print -- HOLD, after a resumed emergency stop -- until the next probe.
             self._controller_state = "Idle"
             ui.notify(state.message, color="positive")
-        elif state.status == ComponentStatus.ERROR and (paused := self.supervisor.paused_print()) is not None:
+        elif paused is not None:
             self._failed_print_dialog(state.last_error or state.message, paused)
         else:
             self.notify_refusal(state.last_error or state.message, error=state.status == ComponentStatus.ERROR)
@@ -1306,7 +1318,12 @@ class GuiContext:
             return  # a second connection mid-stream crashed the board (2026-11-27)
         if pressed:  # a pressed CONNECT always ends in a result, also the tenth time offline (audit 2026-12-10 F-020)
             self._fluidnc_offline_notified = False
-        notify_if_connected("Looking for the plotter...", color="info")
+        # The check at page load is quiet: the chip reads CONNECTING, then the offline banner or
+        # IDLE says the result. Its two toasts ('Looking...' under a red 'Plotter offline') sat over
+        # the rail and repeated the banner word for word (critique 2026-12-15).
+        quiet = not pressed and not self._probed
+        if not quiet:
+            notify_if_connected("Looking for the plotter...", color="info")
         try:
             probe = await self._blocking(self.supervisor.probe_fluidnc, scan=scan)
         except Exception as exc:  # noqa: BLE001
@@ -1329,8 +1346,9 @@ class GuiContext:
         self._fluidnc_offline = not probe.online
         if probe.online:
             self._fluidnc_offline_notified = False
-            notify_if_connected(probe.message, color="positive")
-        else:
+            if not quiet:
+                notify_if_connected(probe.message, color="positive")
+        elif not quiet:
             self._notify_fluidnc_offline(probe.message)
         self.refresh_logs()
         self.restore_workspace()

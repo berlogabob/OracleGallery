@@ -703,7 +703,7 @@ def build_sections(
                         max=100,
                         step=1,
                         on_change=lambda e, k=crop_key: set_field(k, float(e.value or 0.0)),
-                    ).props("dense outlined").classes("w-28").tooltip(
+                    ).props(f"dense outlined {oracle.TYPING_PAUSE}").classes("w-28").tooltip(
                         "Applied before the trace, on IMAGE and on the motif alike."
                     )
 
@@ -764,7 +764,7 @@ def build_sections(
                             ),
                         ),
                     )
-                    .props("dense outlined")
+                    .props(f"dense outlined {oracle.TYPING_PAUSE}")
                     .classes("w-28")
                     .tooltip(
                         "Trace: the resolution the drawing is followed at. Tone modes: sampling pitch, "
@@ -781,7 +781,7 @@ def build_sections(
                         step=0.2,
                         on_change=lambda e: set_field("detail", float(e.value or 1.0)),
                     )
-                    .props("dense outlined")
+                    .props(f"dense outlined {oracle.TYPING_PAUSE}")
                     .classes("w-28")
                     .tooltip("Hatch: line spacing mm. Contour: band count. Ignored by halftone/dither.")
                 )
@@ -794,7 +794,7 @@ def build_sections(
                         step=0.1,
                         on_change=lambda e: set_field("gamma", float(e.value or 1.0)),
                     )
-                    .props("dense outlined")
+                    .props(f"dense outlined {oracle.TYPING_PAUSE}")
                     .classes("w-24")
                     .tooltip("Above 1 lightens midtones, below 1 darkens them.")
                 )
@@ -1443,7 +1443,7 @@ def _build_motif_card(
                     step=0.1,
                     on_change=lambda e: set_motif("cell_mm", float(e.value or 0.8)),
                 )
-                .props("dense outlined")
+                .props(f"dense outlined {oracle.TYPING_PAUSE}")
                 .classes("w-28")
                 .tooltip("Sampling pitch on the 100 mm motif. Smaller = more detail and more points.")
             )
@@ -1457,7 +1457,7 @@ def _build_motif_card(
                     step=0.5,
                     on_change=lambda e: set_motif("despeckle_mm", float(e.value or 0.0)),
                 )
-                .props("dense outlined")
+                .props(f"dense outlined {oracle.TYPING_PAUSE}")
                 .classes("w-32")
                 .tooltip("Drops strokes whose bounding box is smaller than this.")
             )
@@ -1469,7 +1469,7 @@ def _build_motif_card(
                     step=0.1,
                     on_change=lambda e: set_motif("simplify_mm", float(e.value or 0.0)),
                 )
-                .props("dense outlined")
+                .props(f"dense outlined {oracle.TYPING_PAUSE}")
                 .classes("w-32")
                 .tooltip("Douglas-Peucker tolerance on a 100 mm motif.")
             )

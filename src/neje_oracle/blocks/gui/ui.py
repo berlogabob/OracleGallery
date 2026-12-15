@@ -26,6 +26,7 @@ from typing import Any
 from nicegui import background_tasks, run, ui
 
 from nejedraw_common.pathops import order_strokes
+from plotter_core.gcode.direct_svg import anchor_offset
 from plotter_core.gcode.svg_gcode import svg_to_polylines_mm
 
 from ..imaging.modes import Polylines, polylines_to_svg, travel_length_mm, travel_preview_svg
@@ -573,7 +574,12 @@ def render_card(
                     pen_width_mm=ctx.settings.pen_width_mm,
                 )
                 shown = (
-                    travel_preview_svg(result.polylines, width_mm=result.width_mm, height_mm=result.height_mm)
+                    travel_preview_svg(
+                        result.polylines,
+                        width_mm=result.width_mm,
+                        height_mm=result.height_mm,
+                        start=anchor_offset(ctx.settings, result.polylines),
+                    )
                     if travel.value
                     else svg
                 )
@@ -659,6 +665,9 @@ def render_card(
             return await ctx.print_svg_payload(handle.svg.encode("utf-8"), f"{handle.name}.svg")
 
         travel.on_value_change(lambda _: refresh())
+        # The travel overlay starts at the anchor point, so an anchor change redraws it (motion.select_anchor).
+        if isinstance(cards := getattr(ctx, "render_cards", None), list):
+            cards.append(handle)
         # actions=False is the CREATE screen: one shared print strip dispatches on the
         # active source through the handle, so the card carries no buttons of its own.
         if actions:
