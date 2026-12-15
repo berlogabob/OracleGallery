@@ -58,4 +58,12 @@ jobs:
       # neje-oracle is the local project itself, which will never be on PyPI. Plain
       # pip-audit still exits non-zero when it finds an actual advisory.
       - name: Audit dependencies
-        run: uv run --with pip-audit pip-audit
+        # orjson 3.13.0 (via NiceGUI) has four advisories with no fixed release as of
+        # 2026-12-15. They are skipped by ID, by the owner's decision; drop each
+        # --ignore-vuln once an orjson release fixes it.
+        run: >-
+          uv run --with pip-audit pip-audit
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
