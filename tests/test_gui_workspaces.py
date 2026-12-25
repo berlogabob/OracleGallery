@@ -1625,7 +1625,7 @@ def test_qr_section_renders_the_settings_text_and_rerenders_on_change(monkeypatc
         section = qr_workspace.build_section(ctx)
     assert section.print_label == "PRINT QR"
     first = handles[0].svg
-    assert "<svg" in first and handles[0].name == "qr"
+    assert "<svg" in first and handles[0].name == "qr_fill"
 
     ctx.settings.qr_text = "hello"
     section.refresh()
@@ -1634,3 +1634,32 @@ def test_qr_section_renders_the_settings_text_and_rerenders_on_change(monkeypatc
     ctx.settings.qr_text = ""
     section.refresh()
     assert handles[0].svg == ""
+
+
+def test_qr_double_exposure_draws_the_shared_picture_through_the_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    from neje_oracle.blocks.gui import ui as oracle
+    from neje_oracle.blocks.gui.workspaces import qr as qr_workspace
+
+    buffer = io.BytesIO()
+    picture = Image.new("L", (120, 80), 230)
+    ImageDraw.Draw(picture).ellipse((30, 10, 90, 70), fill=40)
+    picture.save(buffer, format="PNG")
+    ctx = _new_ctx(monkeypatch)
+    ctx.settings.qr_size_mm = 60.0
+    ctx.settings.qr_exposure = True
+    handles: list[oracle.RenderCard] = []
+    real_render_card = oracle.render_card
+    monkeypatch.setattr(oracle, "render_card", lambda *a, **k: handles.append(real_render_card(*a, **k)) or handles[-1])
+    previous = dict(image_workspace.STATE)
+    try:
+        image_workspace.STATE.update({"name": "", "bytes": b""})
+        with ui.column():
+            section = qr_workspace.build_section(ctx)
+        assert handles[0].svg == ""  # no picture yet: refused, not a plain code
+
+        image_workspace.STATE.update({"name": "face.png", "bytes": buffer.getvalue()})
+        section.refresh()
+        assert "<svg" in handles[0].svg and handles[0].name == "qr_exposure"
+    finally:
+        image_workspace.STATE.clear()
+        image_workspace.STATE.update(previous)

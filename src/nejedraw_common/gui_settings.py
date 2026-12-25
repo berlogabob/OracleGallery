@@ -412,6 +412,12 @@ class GuiSettings:
     qr_style: str = "fill"
     qr_error_correction: str = "M"
     qr_border: int = 4
+    qr_frame: str = "none"
+    # Double exposure: IMAGE's picture drawn through the code, clipped around what a scanner
+    # reads. qr_core is the side of the kept/cleared square at each module centre (0..1).
+    qr_exposure: bool = False
+    qr_exposure_mode: str = "flow"
+    qr_core: float = 0.6
     # CREATE > TEXT. The notice being written survives a reload: it was retyped after every restart.
     # SIMPLEX: one of the three fonts that draw accents and Cyrillic (plotter_core.text.shx).
     # 180 mm: an A4 sheet across, less 15 mm margins.
