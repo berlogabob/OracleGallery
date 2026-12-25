@@ -193,6 +193,7 @@ class PlotterRuntimeState:
     # number from the last print.
     eta_seconds: float | None = None
     print_started_at: str = ""
+    note: str = ""  # one line for the operator beside the progress: may the Mac sleep, is the link down
     updated_at: datetime = field(default_factory=utcnow)
 
     def to_dict(self) -> dict[str, Any]:
@@ -215,6 +216,7 @@ class PlotterRuntimeState:
             "sheet_progress_percent": self.sheet_progress_percent,
             "eta_seconds": self.eta_seconds,
             "print_started_at": self.print_started_at,
+            "note": self.note,
             "updated_at": self.updated_at.isoformat(),
         }
 
@@ -246,6 +248,7 @@ class PlotterRuntimeState:
             # default the same way the dataclass would for a fresh instance.
             eta_seconds=(float(payload["eta_seconds"]) if payload.get("eta_seconds") is not None else None),
             print_started_at=str(payload.get("print_started_at", "")),
+            note=str(payload.get("note", "")),
             updated_at=datetime.fromisoformat(payload["updated_at"]) if payload.get("updated_at") else utcnow(),
         )
 
@@ -323,6 +326,9 @@ class FluidNCControllerState:
     spindle_speed: float | None = None
     overrides: tuple[int, int, int] | None = None
     pins: str = ""
+    # A file the board runs from its own card: how much it has read, and which file.
+    job_percent: float | None = None
+    job_path: str | None = None
     raw_status: str = ""
     modal_state: str = ""
 

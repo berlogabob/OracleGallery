@@ -5,6 +5,8 @@ One column, one builder. All handlers live on `ctx` (shared with Calibration).
 
 from __future__ import annotations
 
+from typing import Any
+
 from nicegui import ui
 
 from ..context import GuiContext
@@ -18,6 +20,9 @@ from ..ui import (
     safe_action_button,
     stop_button,
     toolbar,
+)
+from ..ui import (
+    switch as toggle_switch,
 )
 
 
@@ -69,6 +74,22 @@ def build(ctx: GuiContext) -> None:
                 # Outlined, not filled: the red fill is the emergency stop's and a destructive confirm's.
                 stop_button("RESTART BOARD", ctx.restart_board)
                 stop_button("RESET / ABORT", ctx.soft_reset)
+
+        def set_print_from_card(event: Any) -> None:
+            ctx.settings.print_from_card = bool(event.value)
+            ctx.save_settings()
+
+        with card("Printing", compact=True):
+            ctx.fields["print_from_card"] = toggle_switch(
+                "PRINT FROM THE PLOTTER'S CARD",
+                value=ctx.settings.print_from_card,
+                on_change=set_print_from_card,
+            )
+            helper_text(
+                "ON: the whole drawing is copied to the microSD card in the plotter and drawn from there, so this Mac "
+                "can sleep. Pen-up height cannot be tuned while it draws. OFF: this Mac sends it line by line and must "
+                "stay awake. Not yet tried on the real plotter."
+            )
 
         with card("Controller settings", compact=True):
             helper_text(

@@ -31,9 +31,11 @@ from nejedraw_common.models import (
     SystemCheckResult,
 )
 from nejedraw_common.store import OracleRuntimeStore, PlotterStore
+from plotter_core.fluidnc.board_print import LeftDrawing, print_from_board
 from plotter_core.fluidnc.transport import (
     FluidNCTransport,
     PrintStopRequested,
+    _g54_offset,
     _should_send_line,
     discover_fluidnc,
     is_failure_response,
@@ -149,12 +151,6 @@ def _one_print_at_a_time(method: Callable[..., ComponentState]) -> Callable[...,
             _PRINT_JOB.release()
 
     return wrapper
-
-
-def _g54_offset(reply: str) -> tuple[float, float, float] | None:
-    """The G54 work offset from a `$#` reply, or None if the reply has none."""
-    match = re.search(r"\[G54:(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\]", reply)
-    return (float(match[1]), float(match[2]), float(match[3])) if match else None
 
 
 def _homing_disconnect_is_recoverable(result: FluidNCCommandResult) -> bool:
@@ -401,7 +397,9 @@ class MachineService:
             # Names the control to press, not the internal command: PRINT TEXT answered
             # 'before PRINT SVG' and TRACE FRAME 'before PRINT SHEET' (audit 2026-12-10 F-010).
             message = "Set work zero first: SET WORK ZERO in the left rail, then press the button again"
-            append_log("plotter", f"{what} print blocked ({action}): {message}", level="warning", settings=self.settings)
+            append_log(
+                "plotter", f"{what} print blocked ({action}): {message}", level="warning", settings=self.settings
+            )
             return self.runtime_store.set_component("print", ComponentStatus.WARNING, message=message)
         probe = self.probe_fluidnc()
         self.check_fluidnc(probe)
@@ -499,12 +497,14 @@ class MachineService:
         should_stop: Callable[[], bool] | None = None,
         done_before: int = 0,
         whole_total: int | None = None,
+        attach: dict[str, object] | None = None,
     ) -> ComponentState:
         """Send one G-code document, reporting progress, ETA and the outcome.
 
         Shared by the uploaded-SVG print and the calibration sheets: the probe, the runtime
         state a screen reads, the planner-simulated time left and the plot_jobs row are the
         same work whatever produced the lines. `kind` is only the noun in the messages.
+        `attach` is the record of a card print this program started before it was restarted.
         """
         plotter_store = PlotterStore(self.plotter_settings.db_path)
         # A caller with its own stop (the frame trace) is not a job anyone resumes.
@@ -516,7 +516,8 @@ class MachineService:
         own_stop = should_stop
         # STOP PRINT from any tab stops a frame trace too, not only the tab that started it.
         should_stop = _STOP_PRINT.is_set if own_stop is None else lambda: _STOP_PRINT.is_set() or own_stop()
-        acked = {"lines": 0}
+        from_card = resumable and (attach is not None or gui_settings.print_from_card)
+        acked = {"lines": 0 if attach is None else int(str(attach["sent"]))}
         sent_indices = sendable_line_indices(gcode)
         total_lines = len(sent_indices)
         # Simulated once before the first line goes out (~0.2s for 45k lines) so
@@ -525,8 +526,15 @@ class MachineService:
             stream_times = line_times(gcode, limits_for(gui_settings))
         except Exception:  # noqa: BLE001 -- eta is a nicety; a bad line must not block the print
             stream_times = []
-        started_at = datetime.now(tz=UTC).isoformat()
+        started_at = datetime.now(tz=UTC).isoformat() if attach is None else str(attach["started_at"])
         last_saved = {"at": 0.0}
+        note = {"text": ""}
+
+        def show_note(text: str) -> None:
+            if text != note["text"]:
+                note["text"], last_saved["at"] = text, 0.0
+                append_log("plotter", f"{kind} {label}: {text}", settings=self.settings)
+                record_progress(acked["lines"], total_lines)
 
         def record_progress(sent: int, total: int) -> None:
             acked["lines"] = sent  # in memory first: the pause point must not depend on the db
@@ -560,6 +568,7 @@ class MachineService:
                     sheet_progress_percent=percent,
                     eta_seconds=eta,
                     print_started_at=started_at,
+                    note=note["text"],
                 )
             )
 
@@ -580,19 +589,46 @@ class MachineService:
         )
         # Drawings only: the calibration sheets vary their Z on purpose, line by line.
         # An M3/M5 pen needs no flag here: its file has no Z lift, and live_pen_up returns None.
-        rewrite = live_pen_up(gcode, lambda: self.pen_up_mm) if kind == "Drawing" else None
+        # A file on the card is already written: its lifts cannot be tuned while it draws.
+        rewrite = live_pen_up(gcode, lambda: self.pen_up_mm) if kind == "Drawing" and not from_card else None
         if rewrite is not None:
             self.pen_up_mm = gui_settings.z_up_mm
         try:
-            gcode_path = self.transport_factory(self.plotter_settings).send(
-                gcode=gcode,
-                sheet_id=sheet_id,
-                dry_run=False,
-                progress_callback=record_progress,
-                should_stop=should_stop,
-                rewrite=rewrite,
-            )
+            transport = self.transport_factory(self.plotter_settings)
+            if from_card:
+                record = {
+                    "sheet_id": sheet_id,
+                    "label": label,
+                    "kind": kind,
+                    "done_before": done_before,
+                    "whole_total": whole_total,
+                    "started_at": started_at,
+                }
+                gcode_path = print_from_board(
+                    transport,
+                    gcode=gcode,
+                    sheet_id=sheet_id,
+                    progress_callback=record_progress,
+                    should_stop=should_stop,
+                    notice=show_note,
+                    on_start=lambda: self._save_card_print(record),
+                    attach=attach is not None,
+                )
+            else:
+                gcode_path = transport.send(
+                    gcode=gcode,
+                    sheet_id=sheet_id,
+                    dry_run=False,
+                    progress_callback=record_progress,
+                    should_stop=should_stop,
+                    rewrite=rewrite,
+                )
+        except LeftDrawing as exc:
+            # No outcome yet: the record and the PRINTING state stay for follow_card_print.
+            append_log("plotter", f"{kind} {label}: program closed, {exc}", settings=self.settings)
+            return self.runtime_store.load_component_state("print")
         except PrintStopRequested:
+            self.card_print_path.unlink(missing_ok=True)
             # Graceful: the stream drained and the controller is Idle, not in Alarm.
             message = f"{kind} stopped: {label}"
             if resumable:
@@ -607,6 +643,7 @@ class MachineService:
                 self.pen_up_fluidnc()  # the stream ends Idle wherever it stopped, often mid-stroke
             return self.runtime_store.set_component("print", ComponentStatus.STOPPED, message=message)
         except Exception as exc:  # noqa: BLE001
+            self.card_print_path.unlink(missing_ok=True)
             message = f"{kind} print failed: {exc}"
             if resumable and acked["lines"]:
                 # The lines still in the board's buffer may not have run: back off past them.
@@ -636,6 +673,7 @@ class MachineService:
         finally:
             self.pen_up_mm = None  # nothing streaming: the screen's lift buttons go quiet
 
+        self.card_print_path.unlink(missing_ok=True)
         plotter_store.save_runtime_state(
             PlotterRuntimeState(
                 status=RuntimeStatus.OPERATOR_PAUSED,
@@ -660,6 +698,48 @@ class MachineService:
             self.paused_print_path.unlink(missing_ok=True)
         append_log("plotter", f"{kind} printed directly: {label} -> {gcode_path}", settings=self.settings)
         return self.runtime_store.set_component("print", ComponentStatus.STOPPED, message=f"{kind} printed: {label}")
+
+    @property
+    def card_print_path(self) -> Path:
+        return self.plotter_settings.spool_root / "card_print.json"
+
+    def _save_card_print(self, record: dict[str, object]) -> None:
+        self.card_print_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+
+    def card_print_waiting(self) -> bool:
+        """A drawing was started from the card and nobody follows it: this program was restarted."""
+        return self.card_print_path.exists() and not _PRINT_JOB.locked()
+
+    @_one_print_at_a_time
+    def follow_card_print(self, gui_settings: GuiSettings) -> ComponentState:
+        """Pick up the drawing the plotter kept drawing from its card while this program was gone."""
+        try:
+            record = json.loads(self.card_print_path.read_text(encoding="utf-8"))
+            sheet_id = str(record["sheet_id"])
+            gcode = (self.plotter_settings.spool_root / f"{sheet_id}.gcode").read_text(encoding="utf-8")
+            done_before = int(record["done_before"])
+            label, kind, whole_total = str(record["label"]), str(record["kind"]), record["whole_total"]
+            started_at = str(record["started_at"])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            self.card_print_path.unlink(missing_ok=True)
+            message = f"Cannot follow the drawing on the plotter's card: {exc}"
+            append_log("plotter", message, level="error", settings=self.settings)
+            return self.runtime_store.set_component(
+                "print", ComponentStatus.ERROR, message=message, last_error=str(exc)
+            )
+        # The last progress seen: the pause point, should the board turn out to have stopped.
+        seen = PlotterStore(self.plotter_settings.db_path).load_runtime_state()
+        sent = max(0, seen.gcode_lines_sent - done_before) if seen.current_sheet_id == sheet_id else 0
+        return self._stream_gcode(
+            gcode,
+            sheet_id=sheet_id,
+            label=label,
+            gui_settings=gui_settings,
+            kind=kind,
+            done_before=done_before,
+            whole_total=whole_total,
+            attach={"sent": sent, "started_at": started_at},
+        )
 
     @property
     def paused_print_path(self) -> Path:
@@ -1293,7 +1373,9 @@ class MachineService:
         state = PlotterStore(self.plotter_settings.db_path).load_runtime_state()
         if state.status == RuntimeStatus.PRINTING:
             self.runtime_store.set_component(
-                "fluidnc", ComponentStatus.WARNING, message=f"A print is running: {action} waits until it ends or is stopped"
+                "fluidnc",
+                ComponentStatus.WARNING,
+                message=f"A print is running: {action} waits until it ends or is stopped",
             )
             return False
         control = self.runtime_store.load_print_control()
