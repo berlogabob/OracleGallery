@@ -61,9 +61,12 @@ jobs:
         # orjson 3.13.0 (via NiceGUI) has four advisories with no fixed release as of
         # 2026-12-15. They are skipped by ID, by the owner's decision; drop each
         # --ignore-vuln once an orjson release fixes it.
+        # pillow 13.0.0 (the latest) has CVE-2026-137940 with no fixed release as of
+        # 2026-12-25; skipped the same way. Drop it once a pillow release fixes it.
         run: >-
           uv run --with pip-audit pip-audit
           --ignore-vuln PYSEC-2026-4403
           --ignore-vuln PYSEC-2026-4404
           --ignore-vuln PYSEC-2026-4405
           --ignore-vuln PYSEC-2026-4406
+          --ignore-vuln CVE-2026-137940
