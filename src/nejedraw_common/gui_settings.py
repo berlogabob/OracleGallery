@@ -405,6 +405,13 @@ class GuiSettings:
     # anchor at the top centre and work zero at X105; 240 did not, and PRINT refused it.
     grid_width_mm: float = GUI_DEFAULTS["grid_width_mm"]
     grid_cell_modes: list[str] = field(default_factory=list)
+    # CREATE -> QR. Written straight onto settings like GRID. qr_size_mm is the code edge to
+    # edge; the quiet zone (qr_border modules) is extra blank paper around it.
+    qr_text: str = "https://berlogabob.github.io/OracleGallery/"
+    qr_size_mm: float = 40.0
+    qr_style: str = "fill"
+    qr_error_correction: str = "M"
+    qr_border: int = 4
     # CREATE > TEXT. The notice being written survives a reload: it was retyped after every restart.
     # SIMPLEX: one of the three fonts that draw accents and Cyrillic (plotter_core.text.shx).
     # 180 mm: an A4 sheet across, less 15 mm margins.
