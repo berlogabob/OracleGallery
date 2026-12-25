@@ -129,6 +129,7 @@ def read_plotter_status(db_path: Path | None = None, spool_root: Path | None = N
         "gcode_progress_percent": state.gcode_progress_percent,
         "eta_seconds": state.eta_seconds,
         "print_started_at": state.print_started_at,
+        "note": state.note,
         "current_row_index": state.current_row_index,
         "row_count": state.row_count,
         "current_cell_index": state.current_cell_index,

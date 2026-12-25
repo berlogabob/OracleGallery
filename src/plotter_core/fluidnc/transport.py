@@ -48,6 +48,7 @@ class _Board:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.stream_conn: socket.socket | None = None
+        self.card_print = False  # a card print is followed: the board is taken even while the link is down
         self.stream_http_online = False
         self.last_status = ""
         self.last_probe: tuple[float, str, FluidNCProbeResult] | None = None  # (monotonic, host, result)
@@ -55,6 +56,10 @@ class _Board:
         self.trace: deque[tuple[float, str, str]] = deque(maxlen=400)
         # $CD is ~200 lines: one panic read it 6 times in 7 s, a dump file each time.
         self.identity: tuple[float, str, str | None] | None = None  # (monotonic, host, board)
+
+    @property
+    def taken(self) -> bool:
+        return self.stream_conn is not None or self.card_print
 
     def record(self, direction: str, text: str) -> None:
         self.trace.append((time.time(), direction, text))
@@ -119,13 +124,13 @@ class _BoardBusy(OSError):
 @contextmanager
 def _board_turn(timeout_seconds: float) -> Iterator[None]:
     """One short exchange with the board at a time, never during a stream."""
-    if BOARD.stream_conn is not None:
+    if BOARD.taken:
         raise _BoardBusy(BUSY_STREAMING)
     BOARD.last_probe = None  # a command may change the state a cached probe describes
     if not BOARD.lock.acquire(timeout=timeout_seconds):
         raise _BoardBusy("FluidNC is busy with another command")
     try:
-        if BOARD.stream_conn is not None:
+        if BOARD.taken:
             raise _BoardBusy(BUSY_STREAMING)
         yield
     finally:
@@ -157,7 +162,7 @@ def discover_fluidnc(
     timeout_seconds: float = 0.45,
     max_workers: int = 64,
 ) -> FluidNCProbeResult:
-    if BOARD.stream_conn is not None:
+    if BOARD.taken:
         return FluidNCProbeResult(
             telnet_port=settings.fluidnc_telnet_port, message=BUSY_STREAMING, last_error=BUSY_STREAMING
         )
@@ -285,6 +290,9 @@ class FluidNCTransport:
         )
         if (stream := BOARD.stream_conn) is not None:
             return self._probe_from_stream(result, stream)
+        if BOARD.card_print:
+            result.message = result.last_error = "Not connected to the plotter while it draws from its card"
+            return result
         # A page load fires several probes within a second; each is a new socket on an ESP32
         # whose pool runs dry below ~1 s per probe. Bursts share one answer.
         cached = BOARD.last_probe
@@ -414,6 +422,11 @@ class FluidNCTransport:
             except OSError as exc:
                 return FluidNCCommandResult(ok=False, command=repr(payload), error=str(exc))
         try:
+            if BOARD.card_print:
+                # The link is down but the plotter is drawing: an emergency stop tries a socket of its own.
+                with self._connect(self.settings.fluidnc_connect_timeout_seconds) as conn:
+                    conn.sendall(payload)
+                return FluidNCCommandResult(ok=True, command=repr(payload), response_lines=["sent"])
             with self._turn(self.settings.fluidnc_ack_timeout_seconds) as conn:
                 conn.sendall(payload)
                 return FluidNCCommandResult(ok=True, command=repr(payload), response_lines=["sent"])
@@ -925,6 +938,8 @@ def parse_status_response(response: str) -> FluidNCControllerState:
     spindle_speed: float | None = None
     overrides: tuple[int, int, int] | None = None
     pins = ""
+    job_percent: float | None = None
+    job_path: str | None = None
 
     for field in fields:
         if field.startswith("MPos:"):
@@ -945,6 +960,11 @@ def parse_status_response(response: str) -> FluidNCControllerState:
                 overrides = values[0], values[1], values[2]
         elif field.startswith("Pn:"):
             pins = field.removeprefix("Pn:")
+        elif field.startswith("SD:"):  # a file running from the card: SD:12.34,/sd/name.gcode
+            percent, separator, path = field.removeprefix("SD:").partition(",")
+            values = _parse_float_tuple(percent, 1)
+            if separator and values is not None:
+                job_percent, job_path = values[0], path
 
     return FluidNCControllerState(
         state=state,
@@ -954,8 +974,16 @@ def parse_status_response(response: str) -> FluidNCControllerState:
         spindle_speed=spindle_speed,
         overrides=overrides,
         pins=pins,
+        job_percent=job_percent,
+        job_path=job_path,
         raw_status=match.group(0),
     )
+
+
+def _g54_offset(reply: str) -> tuple[float, float, float] | None:
+    """The G54 work offset from a `$#` reply, or None if the reply has none."""
+    match = re.search(r"\[G54:(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\]", reply)
+    return (float(match[1]), float(match[2]), float(match[3])) if match else None
 
 
 def _parse_state(value: str) -> FluidNCState:

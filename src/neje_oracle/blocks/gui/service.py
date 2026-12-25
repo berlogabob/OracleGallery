@@ -7,6 +7,7 @@ from pathlib import Path
 from nicegui import ui
 
 from nejedraw_common.models import SystemMode
+from plotter_core.fluidnc.board_print import LEAVING
 from plotter_core.fluidnc.transport import claim_board
 
 from . import screens, tokens
@@ -119,12 +120,14 @@ def build_page(*, oracle: bool = True) -> None:
 
     client_timer(2.0, ctx.refresh_status)
     client_timer(1.5, ctx.poll_position)
+    client_timer(0.5, ctx.follow_card_print, once=True)
     ctx.persist_and_refresh()
 
 
 def _register_drawing_routes() -> None:
     from nicegui import app
 
+    app.on_shutdown(LEAVING.set)  # a print from the plotter's card goes on without this program
     web_root = Path(__file__).resolve().parents[4] / "echodraw" / "generative-core" / "web"
     app.add_static_files("/generative", str(web_root))
     generative.register_routes()

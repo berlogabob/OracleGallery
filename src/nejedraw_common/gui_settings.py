@@ -313,6 +313,9 @@ class GuiSettings:
     sample_min_step_mm: float = GUI_DEFAULTS["sample_min_step_mm"]
     sample_max_step_mm: float = GUI_DEFAULTS["sample_max_step_mm"]
     streaming_mode: str = GUI_DEFAULTS["streaming_mode"]
+    # Copy the whole drawing to the plotter's microSD card and let the board run it, so the Mac
+    # may sleep. Off until it has been tried on the real board (first possible 2027-01-04).
+    print_from_card: bool = False
     show_origins: list[str] = field(default_factory=lambda: list(ALL_ORIGINS))
     print_origins: list[str] = field(default_factory=lambda: list(ALL_ORIGINS))
     travel_rate: float = 5000.0

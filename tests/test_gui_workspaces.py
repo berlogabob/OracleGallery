@@ -1611,3 +1611,30 @@ def test_grid_width_is_saved_when_it_changes_and_its_default_fits_a4(monkeypatch
     saved = json.loads(default_gui_settings_path().read_text(encoding="utf-8"))
     assert ctx.settings.grid_width_mm == 150.0
     assert saved["grid_width_mm"] == 150.0
+
+
+def test_print_from_card_switch_is_kept_and_a_waiting_drawing_is_followed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio  # noqa: PLC0415
+
+    from neje_oracle.blocks.gui.workspaces import connection  # noqa: PLC0415
+
+    ctx = _new_ctx(monkeypatch)
+    monkeypatch.setattr(ctx, "_save_settings", lambda: None)
+    with ui.column():
+        connection.build(ctx)
+    assert ctx.settings.print_from_card is False, "streaming stays the default until the real board has been tried"
+    ctx.fields["print_from_card"].value = True
+    assert ctx.settings.print_from_card is True
+
+    started: list = []
+
+    async def run_print(start, *_args):  # type: ignore[no-untyped-def]
+        started.append(start)
+
+    monkeypatch.setattr(ctx, "_run_print", run_print)
+    monkeypatch.setattr(ctx.supervisor, "card_print_waiting", lambda: False)
+    asyncio.run(ctx.follow_card_print())
+    assert started == []
+    monkeypatch.setattr(ctx.supervisor, "card_print_waiting", lambda: True)
+    asyncio.run(ctx.follow_card_print())
+    assert started == [ctx.supervisor.follow_card_print]

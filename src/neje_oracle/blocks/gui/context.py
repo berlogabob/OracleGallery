@@ -236,6 +236,7 @@ class GuiContext:
         self.print_progress_card: Any = None
         self.print_progress_bar: Any = None
         self.print_progress_label: Any = None
+        self.print_progress_note: Any = None  # a print from the card: may this Mac sleep, is the link down
 
         # Shared mutable UI state, populated as workspaces render.
         self.fields: dict[str, Any] = {}
@@ -389,6 +390,8 @@ class GuiContext:
         settings.pen_down_dwell_ms = _field_or_default(fields, "pen_down_dwell_ms")
         settings.direct_svg_origin_x_mm = _field_or_default(fields, "direct_svg_origin_x_mm")
         settings.direct_svg_origin_y_mm = _field_or_default(fields, "direct_svg_origin_y_mm")
+        if (control := fields.get("print_from_card")) is not None:
+            settings.print_from_card = bool(control.value)
         if "sheet_x_mm" in fields:  # SETUP › SHEET may not be built
             settings.sheet_x_mm = _field_or_default(fields, "sheet_x_mm")
             settings.sheet_y_mm = _field_or_default(fields, "sheet_y_mm")
@@ -602,6 +605,11 @@ class GuiContext:
         self.refresh_status()
         self.refresh_logs()
         return ok
+
+    async def follow_card_print(self) -> None:
+        """The plotter drew on from its card while this program was closed: show it again."""
+        if self.supervisor.card_print_waiting():
+            await self._run_print(self.supervisor.follow_card_print, self.settings)
 
     def _failed_print_dialog(self, reason: str, paused: dict[str, object]) -> None:
         """A failed print already saved where to pick up; offer that in one press.
@@ -826,6 +834,9 @@ class GuiContext:
                 max(float(status.get("gcode_progress_percent", 0.0) or 0.0) / 100.0, 0.0), 1.0
             )
             self.print_progress_label.set_text(progress_text)
+            note = str(status.get("note") or "")
+            self.print_progress_note.set_text(note)
+            self.print_progress_note.set_visibility(bool(note))
         print_enabled = bool(status.get("print_enabled"))
         status_text = str(status.get("status", "-") or "-").replace("_", " ")
         if self.plotter_labels:

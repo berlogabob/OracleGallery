@@ -78,6 +78,7 @@ __TOKENS_PLACEHOLDER__
   .create-canvas { min-width: 0; overflow: hidden; }
   .create-panel { overflow-y: auto; }
   .create-strip { border-top: 1px solid var(--border); padding-top: var(--space-xs); flex: 0 0 auto; }
+  .create-strip .nicegui-column { gap: var(--space-xs); }
   /* GRID pane: the cell editor takes the whole canvas. .grid-fit is a size container, so the
      grid is as wide as the canvas allows but never taller: width = min(canvas width, canvas
      height minus one caption row per grid row). Tiles stay square at any window size. */

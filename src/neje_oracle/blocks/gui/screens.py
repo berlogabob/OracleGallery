@@ -232,6 +232,7 @@ def build_create(ctx: GuiContext) -> None:
             with ui.element("div").classes("status-spacer"), ui.column() as ctx.print_progress_card:
                 ctx.print_progress_bar = ui.linear_progress(value=0, show_value=False)
                 ctx.print_progress_label = metric_line("")
+                ctx.print_progress_note = metric_line("")
             trace_button = safe_action_button("TRACE FRAME", strip_trace).tooltip(
                 "Fly around the drawing with the pen up, at travel speed, then return home. Nothing is drawn. "
                 "Press again to stop."
